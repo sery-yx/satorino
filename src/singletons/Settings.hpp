@@ -1487,6 +1487,9 @@ public:
                                             true};
     QStringSetting satorinoMentionTabs = {"/satorino/mentions/tabs", ""};
 
+    // satorino: popups with a pin button start pinned.
+    BoolSetting satorinoAutoPinWindows = {"/satorino/windows/autoPin", false};
+
     // satorino: single-row scrolling for user-managed horizontal tabs.
     BoolSetting satorinoTabScroll = {"/satorino/tabs/scrollEnabled", false};
     // satorino: per-user redeem presentation options.

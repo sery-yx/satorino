@@ -75,6 +75,16 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Shows all tabs in one row that you scroll with the mouse "
                      "wheel.")
         ->addTo(layout);
+    // satorino: see DraggablePopup::createPinButton
+    layout.addTitle("Windows");
+    SettingWidget::checkbox("Pin windows when they open",
+                            getSettings()->satorinoAutoPinWindows)
+        ->setTooltip("Polls, predictions, rewards, usercards and other windows "
+                     "with a pin button stay open when you click somewhere "
+                     "else. You can still unpin each one.")
+        ->addKeywords({"pin", "popup", "usercard", "poll", "prediction",
+                       "rewards"})
+        ->addTo(layout);
     layout.addTitle("Appearance");
     // satorino: scoped to the initiating split.
     SettingWidget::checkbox("Show one message when reloading emotes and badges",

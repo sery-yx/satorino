@@ -417,6 +417,9 @@ Last sync: 2026-12-26, up to `ed68547fe`. Watch for these next time:
 - Kick's prediction banner also follows the chat bubble button.
 - `satorino-windows-test.yml` needs the same Qt modules as `build.yml`. The
   player split needs `qtmultimedia`.
+- `CreateAppImage.sh` doesn't strip the bundled libraries. Leafyrino's script
+  still does, after linuxdeployqt has edited them, and the PulseAudio library
+  that came with the player then crashed the app every time it closed.
 
 After a conflicted merge: resolve, `git add`, `git commit`, re-run the script
 (it should then report "Already up to date."), and walk the post-sync
@@ -1703,6 +1706,14 @@ are under `/satorino/badgeFarmer/`.
 The tab shows the list once the badges and the account are both loaded. Images
 load right away like in the chat input's badge picker, not when a row is first
 drawn, and failed ones are tried again.
+
+## Auto-pinned windows
+
+Satorino > Windows > Pin windows when they open (`/satorino/windows/autoPin`,
+off by default) pins every popup that has a pin button as it opens.
+`DraggablePopup::createPinButton` does it, so new popups with a pin button are
+included. It wins over the separate "close on focus loss" settings. Windows
+without a pin button are unchanged.
 
 ## Usercard vanity button
 

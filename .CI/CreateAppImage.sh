@@ -126,10 +126,9 @@ if ! command -v strip >/dev/null 2>&1; then
     exit 1
 fi
 strip --strip-unneeded "appdir/usr/bin/$app_executable"
-find appdir/usr/bin appdir/usr/lib appdir/usr/plugins \
-    -type f ! -path "appdir/usr/bin/$app_executable" \
-    \( -perm -111 -o -name '*.so' -o -name '*.so.*' \) \
-    -exec strip --strip-unneeded {} + 2>/dev/null || true
+# satorino: don't strip the bundled libraries. linuxdeployqt has already edited
+# them with patchelf, and stripping them after that damages them: libpulsecommon
+# crashed every time the app closed. They come without debug symbols anyway.
 
 # satorino: keep OpenSSL's original ELF layout. The deployed copies in a
 # Linux release failed OpenSSL initialization and left Qt without TLS.

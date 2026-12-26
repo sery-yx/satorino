@@ -5,6 +5,7 @@
 #include "widgets/DraggablePopup.hpp"
 
 #include "buttons/SvgButton.hpp"
+#include "singletons/Settings.hpp"
 
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -127,6 +128,11 @@ Button *DraggablePopup::createPinButton()
 
     QObject::connect(this->pinButton_, &Button::leftClicked, this,
                      &DraggablePopup::togglePinned);
+    // satorino: open already pinned
+    if (getSettings()->satorinoAutoPinWindows)
+    {
+        this->ensurePinned();
+    }
     return this->pinButton_;
 }
 

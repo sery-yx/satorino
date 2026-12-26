@@ -351,6 +351,14 @@ jobs:
           test -n "$(find squashfs-root -name libqwebp.so -print -quit)"
           test -n "$(find squashfs-root -name libqxcb.so -print -quit)"
           test -n "$(find squashfs-root -name 'libhunspell*.so*' -print -quit)"
+          # The player needs Qt's FFmpeg plugin and everything it links to.
+          media_plugin=$(find squashfs-root -name libffmpegmediaplugin.so -print -quit)
+          test -n "$media_plugin"
+          media_links=$(ldd -r "$media_plugin" 2>&1)
+          if grep -E "not found|undefined symbol" <<<"$media_links"; then
+            echo "ERROR: the packaged media plugin can't load." >&2
+            exit 1
+          fi
           # Test the X11 platform shipped in the AppImage with a virtual display.
           env -u QT_PLUGIN_PATH -u LD_LIBRARY_PATH \
             QT_QPA_PLATFORM=xcb XDG_DATA_HOME="$RUNNER_TEMP/satorino-smoke-data" \
