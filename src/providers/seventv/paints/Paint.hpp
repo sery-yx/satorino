@@ -5,6 +5,7 @@
 #include <QBrush>
 #include <QFont>
 
+#include <optional>
 #include <vector>
 
 namespace chatterino {
@@ -16,9 +17,14 @@ public:
     virtual const std::vector<PaintDropShadow> &getDropShadows() const = 0;
     virtual bool animated() const = 0;
 
+    /// @param margin Space around the text that it can extend into. The result
+    ///               is larger than `size` by this on all sides.
+    /// @param baseline Where to put the baseline, relative to the top of the
+    ///                 text
     QPixmap getPixmap(const QString &text, const QFont &font, QColor userColor,
                       QSizeF size, float scale, float dpr,
-                      bool centerVertically = false) const;
+                      bool centerVertically = false, qreal margin = 0,
+                      std::optional<qreal> baseline = {}) const;
 
     Paint(QString id, QString name = {})
         : id(std::move(id))

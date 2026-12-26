@@ -1232,8 +1232,18 @@ set(SOURCE_FILES
         util/EmotePopupGroups.hpp
         providers/cyextv/CyexTvBadges.cpp
         providers/cyextv/CyexTvBadges.hpp
+        providers/cyextv/CyexTvData.cpp
+        providers/cyextv/CyexTvData.hpp
+        providers/cyextv/CyexTvEvents.cpp
+        providers/cyextv/CyexTvEvents.hpp
         providers/cyextv/CyexTvLookup.cpp
         providers/cyextv/CyexTvLookup.hpp
+        providers/cyextv/CyexTvModifiers.cpp
+        providers/cyextv/CyexTvModifiers.hpp
+        providers/cyextv/CyexTvNameFonts.cpp
+        providers/cyextv/CyexTvNameFonts.hpp
+        providers/cyextv/CyexTvPaint.cpp
+        providers/cyextv/CyexTvPaint.hpp
         singletons/SatorinoStartupUpdate.cpp
         singletons/SatorinoStartupUpdate.hpp
         providers/satorino/BadgeStream.cpp
@@ -1723,7 +1733,8 @@ endif ()
 if (WIN32)
     target_link_libraries(${LIBRARY_PROJECT}
         PUBLIC
-        WinToast)
+        WinToast
+        dwrite)
 endif ()
 
 target_link_libraries(${LIBRARY_PROJECT}

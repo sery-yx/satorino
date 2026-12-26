@@ -17,9 +17,9 @@ using namespace literals;
 bool operator==(const Emote &a, const Emote &b)
 {
     return std::tie(a.homePage, a.name, a.tooltip, a.images, a.modifierFlags,
-                    a.modifierPlacement, a.modifierSource) ==
+                    a.modifierPlacement, a.modifierSource, a.cyexTvModifiers) ==
            std::tie(b.homePage, b.name, b.tooltip, b.images, b.modifierFlags,
-                    b.modifierPlacement, b.modifierSource);
+                    b.modifierPlacement, b.modifierSource, b.cyexTvModifiers);
 }
 
 bool operator!=(const Emote &a, const Emote &b)
@@ -73,6 +73,11 @@ QJsonObject Emote::toJson() const
                 obj["modifierSource"_L1] = u"unknown"_s;
                 break;
         }
+    }
+    if (this->cyexTvModifiers != cyextv::Modifiers{})
+    {
+        obj["cyexTvModifiers"_L1] =
+            cyextv::describeModifiers(this->cyexTvModifiers);
     }
 
     return obj;

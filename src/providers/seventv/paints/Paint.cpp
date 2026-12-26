@@ -28,7 +28,8 @@ qreal textBaseline(const QFont &font, const QRectF &rect)
 
 QPixmap Paint::getPixmap(const QString &text, const QFont &font,
                          QColor userColor, QSizeF size, float scale, float dpr,
-                         bool centerVertically) const
+                         bool centerVertically, qreal margin,
+                         std::optional<qreal> customBaseline) const
 {
     QSizeF drawSize = size;
     if (centerVertically && getSettings()->displaySevenTVPaintShadows)
@@ -48,13 +49,15 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
         drawSize.setHeight(size.height() + shadowExtent);
     }
 
-    QPixmap pixmap((drawSize * dpr).toSize());
+    const QSizeF outerSize = drawSize + QSizeF(margin * 2, margin * 2);
+    QPixmap pixmap((outerSize * dpr).toSize());
     pixmap.setDevicePixelRatio(dpr);
     pixmap.fill(Qt::transparent);
 
     QPainter pixmapPainter(&pixmap);
     pixmapPainter.setRenderHint(QPainter::SmoothPixmapTransform);
     pixmapPainter.setFont(font);
+    pixmapPainter.translate(margin, margin);
 
     const QRectF pixmapRect(QPointF{}, drawSize);
     const QRectF textRect(QPointF{}, size);
@@ -90,7 +93,8 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     }
     else
     {
-        const auto baseline = textBaseline(font, nametagBoundingRect);
+        const auto baseline =
+            customBaseline.value_or(textBaseline(font, nametagBoundingRect));
         pixmapPainter.drawText(QPointF(nametagBoundingRect.left(), baseline),
                                nametagText);
     }
@@ -99,7 +103,7 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     if (!this->getDropShadows().empty() &&
         getSettings()->displaySevenTVPaintShadows)
     {
-        QPixmap outMap((drawSize * dpr).toSize());
+        QPixmap outMap((outerSize * dpr).toSize());
         outMap.setDevicePixelRatio(dpr);
         for (const auto &shadow : this->getDropShadows())
         {
@@ -125,9 +129,11 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     if (drawColon)
     {
         auto colonColor = getApp()->getThemes()->messages.textColors.regular;
-        const auto baseline = textBaseline(font, nametagBoundingRect);
+        const auto baseline =
+            customBaseline.value_or(textBaseline(font, nametagBoundingRect));
 
         pixmapPainter.begin(&pixmap);
+        pixmapPainter.translate(margin, margin);
 
         pixmapPainter.setPen(QPen(colonColor));
         pixmapPainter.setFont(font);
