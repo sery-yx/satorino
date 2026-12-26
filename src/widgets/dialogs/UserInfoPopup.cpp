@@ -21,6 +21,8 @@
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
 #include "messages/MessageElement.hpp"
+#include "providers/cyextv/CyexTv.hpp"
+#include "providers/cyextv/CyexTvPaint.hpp"
 #include "providers/IvrApi.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickApi.hpp"
@@ -49,6 +51,7 @@
 #include "util/IncognitoBrowser.hpp"
 #include "util/LayoutCreator.hpp"
 #include "util/PostToThread.hpp"
+#include "util/PreferredPlatform.hpp"
 #include "util/SeventvCdn.hpp"
 #include "widgets/buttons/FollowButton.hpp"
 #include "widgets/buttons/LabelButton.hpp"
@@ -126,6 +129,7 @@ constexpr QStringView TEXT_LOADING = u"(loading...)";
 constexpr QStringView TEXT_LAST_LIVE = u"Last Live: %1";
 constexpr QStringView TEXT_COLOR = u"Color: %1";
 constexpr QStringView TEXT_SEVENTV_PAINT = u"7TV Paint: ";
+constexpr QStringView TEXT_CYEXTV_PAINT = u"cyex.tv paint: ";
 constexpr QStringView TEXT_CHATTERS = u"Chatters: %1";
 
 constexpr QStringView SEVENTV_TWITCH_USER_API =
@@ -391,8 +395,52 @@ void createUsercardStatusRow(LayoutCreator<QVBoxLayout> &vbox, QWidget **rowOut,
     *labelOut = label;
 }
 
+bool isCyexTvPaint(const Paint &paint)
+{
+    return dynamic_cast<const cyextv::CyexTvPaint *>(&paint) != nullptr;
+}
+
+/// Empty if there is no avatar or the address isn't safe to load
+QString sevenTVAvatarUrl(QString url)
+{
+    if (url.isEmpty())
+    {
+        return {};
+    }
+    if (!url.startsWith(u"https:"))
+    {
+        url.prepend(u"https:");
+    }
+    const QUrl avatarUrl(url);
+    if (!avatarUrl.isValid() || avatarUrl.scheme() != QStringLiteral("https") ||
+        avatarUrl.host().isEmpty() || !avatarUrl.userInfo().isEmpty() ||
+        avatarUrl.port(443) != 443)
+    {
+        return {};
+    }
+    return url;
+}
+
+/// The file extension in `url`
+QByteArray imageFormat(const QString &url)
+{
+    const auto dotIdx = url.lastIndexOf('.') + 1;
+    if (dotIdx <= 0)
+    {
+        return {};
+    }
+    auto end = url.size();
+    const auto queryIdx = url.lastIndexOf('?');
+    if (queryIdx > dotIdx)
+    {
+        end = queryIdx;
+    }
+    return QStringView(url).sliced(dotIdx, end - dotIdx).toUtf8();
+}
+
 void createUsercardPaintRow(LayoutCreator<QVBoxLayout> &vbox, QWidget **rowOut,
-                            QLabel **pixmapOut, Button **paintNameButtonOut,
+                            Label **prefixOut, QLabel **pixmapOut,
+                            Button **paintNameButtonOut,
                             LabelButton **hideButtonOut)
 {
     auto *row = new QWidget;
@@ -401,6 +449,7 @@ void createUsercardPaintRow(LayoutCreator<QVBoxLayout> &vbox, QWidget **rowOut,
     layout->setSpacing(0);
 
     auto *prefixLabel = new Label(TEXT_SEVENTV_PAINT.toString());
+    *prefixOut = prefixLabel;
     prefixLabel->setPadding({});
     layout->addWidget(prefixLabel, 0, Qt::AlignTop);
 
@@ -1351,7 +1400,7 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         switchAv->hide();
         QObject::connect(
             switchAv.getElement(), &LabelButton::leftClicked, [this] {
-                if (!this->seventvAvatar_)
+                if (!this->externalAvatar_)
                 {
                     this->ui_.switchAvatars->hide();
                     return;
@@ -1359,15 +1408,16 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
                 this->isTwitchAvatarShown_ = !this->isTwitchAvatarShown_;
                 if (this->isTwitchAvatarShown_)
                 {
-                    this->seventvAvatar_->stop();
+                    this->externalAvatar_->stop();
                     this->ui_.avatarButton->setPixmap(this->avatarPixmap_);
-                    this->ui_.switchAvatars->setText("Show 7TV");
+                    this->ui_.switchAvatars->setText(
+                        u"Show " % this->externalAvatarPlatform());
                 }
                 else
                 {
                     this->ui_.avatarButton->setPixmap(
-                        this->seventvAvatar_->currentPixmap());
-                    this->seventvAvatar_->start();
+                        this->externalAvatar_->currentPixmap());
+                    this->externalAvatar_->start();
                     this->ui_.switchAvatars->setText(u"Show " %
                                                      this->platformName());
                 }
@@ -1530,10 +1580,10 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
                     }
                 });
             }
-            Button *seventvPaintNameButton = nullptr;
             createUsercardPaintRow(vbox, &this->ui_.seventvPaintRow,
+                                   &this->ui_.seventvPaintPrefix,
                                    &this->ui_.seventvPaintPixmapLabel,
-                                   &seventvPaintNameButton,
+                                   &this->ui_.seventvPaintNameButton,
                                    &this->ui_.seventvPaintHideButton);
             QObject::connect(
                 this->ui_.seventvPaintHideButton, &Button::leftClicked, this,
@@ -1555,12 +1605,14 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
                                           this->seventvPaint_->name);
                     }
                 });
-            if (seventvPaintNameButton)
+            if (this->ui_.seventvPaintNameButton)
             {
                 QObject::connect(
-                    seventvPaintNameButton, &Button::leftClicked, this, [this] {
+                    this->ui_.seventvPaintNameButton, &Button::leftClicked,
+                    this, [this] {
                         if (!this->seventvPaint_ ||
-                            this->seventvPaint_->id.isEmpty())
+                            this->seventvPaint_->id.isEmpty() ||
+                            isCyexTvPaint(*this->seventvPaint_))
                         {
                             return;
                         }
@@ -2213,6 +2265,32 @@ void UserInfoPopup::installEvents()
         getSettings()->hiddenSevenTVPaints.delayedItemsChanged, [this] {
             this->refreshSeventvPaint();
         });
+    for (auto *setting : {&getSettings()->displaySevenTVPaints,
+                          &getSettings()->displayCyexTvPaints})
+    {
+        setting->connect(
+            [this](bool) {
+                this->refreshSeventvPaint();
+            },
+            this->signalHolder_, false);
+    }
+    getSettings()->preferredPlatform.connect(
+        [this](const auto &) {
+            this->refreshSeventvPaint();
+            this->refreshExternalAvatar();
+        },
+        this->signalHolder_, false);
+    getSettings()->displayCyexTvAvatars.connect(
+        [this](bool) {
+            this->loadCyexTvAvatar();
+        },
+        this->signalHolder_, false);
+    if (auto *cyexTv = getApp()->getCyexTv())
+    {
+        this->signalHolder_.managedConnect(cyexTv->cosmeticsChanged, [this] {
+            this->refreshSeventvPaint();
+        });
+    }
     getSettings()->showSevenTVUsercardButton.connect(
         [this](bool enabled) {
             if (enabled && this->seventvUserID_.isEmpty() &&
@@ -3756,11 +3834,15 @@ void UserInfoPopup::loadAvatar(const QString &userID, const QString &pictureURL,
 
                                  QPixmap avatar;
                                  avatar.loadFromData(data);
-                                 this->ui_.avatarButton->setPixmap(avatar);
+                                 // The 7TV or cyex.tv one can be there first
+                                 if (this->isTwitchAvatarShown_)
+                                 {
+                                     this->ui_.avatarButton->setPixmap(avatar);
+                                 }
                                  this->saveCacheAvatar(data, filename);
                                  this->avatarPixmap_ = std::move(avatar);
                              }
-                             else
+                             else if (this->isTwitchAvatarShown_)
                              {
                                  this->ui_.avatarButton->setPixmap(QPixmap());
                              }
@@ -3770,11 +3852,14 @@ void UserInfoPopup::loadAvatar(const QString &userID, const QString &pictureURL,
     this->helixAvatarUrl_ = pictureURL;
     this->updateAvatarUrl();
 
+    this->seventvAvatarUrl_.clear();
+    this->seventvAvatarPending_ = false;
     if (getSettings()->displaySevenTVAnimatedProfile ||
         getSettings()->showSevenTVUsercardButton)
     {
         this->loadSevenTVAvatar(userID, isKick);
     }
+    this->loadCyexTvAvatar();
 }
 
 void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
@@ -3797,6 +3882,7 @@ void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
         cachedIt != sevenTVUserIDCache().constEnd() && !cachedIt->isEmpty();
     const bool needsAvatar =
         allowAvatarDownload && getSettings()->displaySevenTVAnimatedProfile;
+    this->seventvAvatarPending_ = needsAvatar;
 
     if (cachedIt != sevenTVUserIDCache().constEnd())
     {
@@ -3807,6 +3893,8 @@ void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
 
         if (!needsAvatar || this->seventvUserID_.isEmpty())
         {
+            this->seventvAvatarPending_ = false;
+            this->refreshExternalAvatar();
             return;
         }
     }
@@ -3840,82 +3928,14 @@ void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
             this->seventvUserLookupFinished_ = true;
             this->refreshSevenTVUserButtonVisibility();
 
-            if (!allowAvatarDownload ||
-                !getSettings()->displaySevenTVAnimatedProfile)
+            this->seventvAvatarPending_ = false;
+            if (allowAvatarDownload &&
+                getSettings()->displaySevenTVAnimatedProfile)
             {
-                return;
+                this->seventvAvatarUrl_ =
+                    sevenTVAvatarUrl(userObj["avatar_url"].toString());
             }
-
-            auto url = userObj["avatar_url"].toString();
-
-            if (url.isEmpty())
-            {
-                return;
-            }
-            if (!url.startsWith(u"https:"))
-            {
-                url.prepend(u"https:");
-            }
-            this->seventvAvatarUrl_ = url;
-            if (this->helixAvatarUrl_ == this->seventvAvatarUrl_)
-            {
-                return;
-            }
-
-            auto dotIdx = url.lastIndexOf('.') + 1;
-            QByteArray format;
-            if (dotIdx > 0)
-            {
-                auto end = url.size();
-                auto queryIdx = url.lastIndexOf('?');
-                if (queryIdx > dotIdx)
-                {
-                    end = queryIdx;
-                }
-                format = QStringView(url).sliced(dotIdx, end - dotIdx).toUtf8();
-            }
-
-            // We're implementing custom caching here,
-            // because we need the cached file path.
-            const auto download =
-                seventv::resolveCdnUrl(seventv::activeCdnConfig(), url);
-            auto hash = hashUrl(download);
-            auto filename = getApp()->getPaths().cacheDirectory() + "/" + hash;
-
-            QFile cacheFile(filename);
-            if (cacheFile.exists())
-            {
-                this->setSevenTVAvatar(filename, format);
-                return;
-            }
-
-            QNetworkRequest req(download);
-
-            // We're using this manager instead of the one provided
-            // in NetworkManager, because we're on a different thread.
-            static auto *manager = new QNetworkAccessManager();
-            auto *reply = manager->get(req);
-            QObject::connect(reply, &QNetworkReply::finished, reply,
-                             &QObject::deleteLater);
-
-            QObject::connect(reply, &QNetworkReply::finished, this,
-                             [this, reply, filename, format] {
-                                 if (reply->error() == QNetworkReply::NoError)
-                                 {
-                                     this->saveCacheAvatar(reply->readAll(),
-                                                           filename);
-                                     this->setSevenTVAvatar(filename, format);
-                                 }
-                                 else
-                                 {
-                                     qCWarning(chatterinoSeventv)
-                                         << "Error fetching Profile Picture:"
-                                         << reply->error();
-                                 }
-                                 reply->deleteLater();
-                             });
-
-            return;
+            this->refreshExternalAvatar();
         })
         .onError([this, hack = std::weak_ptr<bool>(this->lifetimeHack_),
                   generation, cacheKey,
@@ -3925,6 +3945,9 @@ void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
             {
                 return;
             }
+
+            this->seventvAvatarPending_ = false;
+            this->refreshExternalAvatar();
 
             const auto status = result.status();
             if (status && *status == 404)
@@ -3944,27 +3967,186 @@ void UserInfoPopup::loadSevenTVAvatar(const QString &userID, bool isKick,
         .execute();
 }
 
-void UserInfoPopup::setSevenTVAvatar(const QString &filename,
-                                     const QByteArray &format)
+void UserInfoPopup::loadCyexTvAvatar()
+{
+    const auto generation = ++this->cyexTvAvatarGeneration_;
+    this->cyexTvAvatarUrl_.clear();
+
+    auto *cyexTv = getApp()->getCyexTv();
+    auto userID = this->userId_;
+    if (this->isKick_ && userID.startsWith(u"kick:"))
+    {
+        userID.remove(0, 5);
+    }
+    this->cyexTvAvatarPending_ = cyexTv && !userID.isEmpty() &&
+                                 !this->isYouTube_ && !this->hidesAvatars() &&
+                                 getSettings()->displayCyexTvAvatars;
+    if (!this->cyexTvAvatarPending_)
+    {
+        this->refreshExternalAvatar();
+        return;
+    }
+
+    cyexTv->loadAvatar(
+        {this->isKick_ ? cyextv::Platform::Kick : cyextv::Platform::Twitch,
+         userID},
+        [self = QPointer(this), generation](const QString &url) {
+            if (!self || generation != self->cyexTvAvatarGeneration_)
+            {
+                return;
+            }
+            self->cyexTvAvatarPending_ = false;
+            self->cyexTvAvatarUrl_ = url;
+            self->refreshExternalAvatar();
+        });
+}
+
+void UserInfoPopup::refreshExternalAvatar()
+{
+    struct Candidate {
+        QString url;
+        bool pending{};
+    };
+    Candidate first{this->seventvAvatarUrl_, this->seventvAvatarPending_};
+    Candidate second{this->cyexTvAvatarUrl_, this->cyexTvAvatarPending_};
+    if (prefersCyexTv())
+    {
+        std::swap(first, second);
+    }
+    QString url;
+    for (const auto &candidate : {first, second})
+    {
+        if (candidate.pending)
+        {
+            // Don't show the other one just to replace it right after
+            return;
+        }
+        if (!candidate.url.isEmpty() && candidate.url != this->helixAvatarUrl_)
+        {
+            url = candidate.url;
+            break;
+        }
+    }
+    if (url == this->externalAvatarUrl_)
+    {
+        return;
+    }
+
+    const auto generation = ++this->externalAvatarGeneration_;
+    this->externalAvatarUrl_ = url;
+    if (url.isEmpty())
+    {
+        const bool wasShown = this->externalAvatar_ != nullptr;
+        this->clearExternalAvatar();
+        this->updateAvatarUrl();
+        if (wasShown && !this->hidesAvatars())
+        {
+            this->ui_.avatarButton->setPixmap(this->avatarPixmap_);
+        }
+        return;
+    }
+
+    const auto tryNext = [this, url] {
+        for (auto *candidate :
+             {&this->seventvAvatarUrl_, &this->cyexTvAvatarUrl_})
+        {
+            if (*candidate == url)
+            {
+                candidate->clear();
+            }
+        }
+        this->refreshExternalAvatar();
+    };
+
+    // We're implementing custom caching here,
+    // because we need the cached file path.
+    const auto download =
+        seventv::resolveCdnUrl(seventv::activeCdnConfig(), url);
+    const auto filename =
+        getApp()->getPaths().cacheDirectory() + "/" + hashUrl(download);
+    const auto format = imageFormat(url);
+    if (QFile::exists(filename))
+    {
+        if (!this->setExternalAvatar(filename, format))
+        {
+            tryNext();
+        }
+        return;
+    }
+
+    NetworkRequest(download)
+        .caller(this)
+        .timeout(10000)
+        .onSuccess([this, generation, filename, format,
+                    tryNext](const NetworkResult &result) {
+            if (generation != this->externalAvatarGeneration_)
+            {
+                return;
+            }
+            this->saveCacheAvatar(result.getData(), filename);
+            if (!this->setExternalAvatar(filename, format))
+            {
+                tryNext();
+            }
+        })
+        .onError([this, generation, tryNext](const NetworkResult &) {
+            if (generation == this->externalAvatarGeneration_)
+            {
+                tryNext();
+            }
+        })
+        .execute();
+}
+
+QString UserInfoPopup::externalAvatarPlatform() const
+{
+    return this->externalAvatarUrl_ == this->cyexTvAvatarUrl_
+               ? QStringLiteral("cyex.tv")
+               : QStringLiteral("7TV");
+}
+
+bool UserInfoPopup::setExternalAvatar(const QString &filename,
+                                      const QByteArray &format)
 {
     auto *movie = new QMovie(filename, format, this);
     if (!movie->isValid())
     {
-        qCWarning(chatterinoSeventv)
+        qCWarning(chatterinoImage)
             << "Error reading Profile Picture, " << movie->lastErrorString();
-        return;
+        delete movie;
+        return false;
     }
 
+    this->clearExternalAvatar();
     QObject::connect(movie, &QMovie::frameChanged, this, [this, movie] {
         this->ui_.avatarButton->setPixmap(movie->currentPixmap());
     });
 
+    this->externalAvatar_ = movie;
+    this->isTwitchAvatarShown_ = false;
     movie->start();
-    this->seventvAvatar_ = movie;
     this->ui_.switchAvatars->show();
     this->ui_.switchAvatars->setText(u"Show " % this->platformName());
-    this->isTwitchAvatarShown_ = false;
     this->updateAvatarUrl();
+    return true;
+}
+
+void UserInfoPopup::clearExternalAvatar()
+{
+    if (this->externalAvatar_)
+    {
+        this->externalAvatar_->stop();
+        delete this->externalAvatar_;
+        this->externalAvatar_ = nullptr;
+    }
+    this->isTwitchAvatarShown_ = true;
+    this->ui_.switchAvatars->hide();
+}
+
+bool UserInfoPopup::hidesAvatars() const
+{
+    return getApp()->getStreamerMode()->isEnabled() &&
+           getSettings()->streamerModeHideUsercardAvatars;
 }
 
 void UserInfoPopup::saveCacheAvatar(const QByteArray &avatar,
@@ -5411,8 +5593,36 @@ void UserInfoPopup::updateAvatarUrl()
     }
     else
     {
-        this->avatarUrl_ = this->seventvAvatarUrl_;
+        this->avatarUrl_ = this->externalAvatarUrl_;
     }
+}
+
+std::shared_ptr<Paint> UserInfoPopup::findPaint() const
+{
+    const auto sevenTV = [this] {
+        // Include hidden paints so they can be unhidden from here.
+        return getApp()->getSeventvPaints()->getPaint(this->userName_.toLower(),
+                                                      this->isKick_, true);
+    };
+    const auto cyexTv = [this]() -> std::shared_ptr<Paint> {
+        const auto *provider = getApp()->getCyexTv();
+        if (!provider || this->isYouTube_)
+        {
+            return nullptr;
+        }
+        return provider->paint(
+            this->isKick_ ? cyextv::Platform::Kick : cyextv::Platform::Twitch,
+            this->userName_);
+    };
+    if (!getSettings()->displaySevenTVPaints)
+    {
+        // Show the one that chat shows
+        if (auto paint = cyexTv())
+        {
+            return paint;
+        }
+    }
+    return fromPreferredPlatform<std::shared_ptr<Paint>>(sevenTV, cyexTv);
 }
 
 void UserInfoPopup::refreshSeventvPaint()
@@ -5427,9 +5637,7 @@ void UserInfoPopup::refreshSeventvPaint()
         return;
     }
 
-    // Include hidden paints so they can be unhidden from here.
-    const auto paint = getApp()->getSeventvPaints()->getPaint(
-        this->userName_.toLower(), this->isKick_, true);
+    const auto paint = this->findPaint();
     this->seventvPaint_ = paint;
 
     if (!paint)
@@ -5437,6 +5645,14 @@ void UserInfoPopup::refreshSeventvPaint()
         this->ui_.seventvPaintRow->hide();
         return;
     }
+
+    // cyex.tv paints have no page to open and can't be hidden one by one
+    const bool isCyexTv = isCyexTvPaint(*paint);
+    this->ui_.seventvPaintPrefix->setText(
+        (isCyexTv ? TEXT_CYEXTV_PAINT : TEXT_SEVENTV_PAINT).toString());
+    this->ui_.seventvPaintNameButton->setAttribute(
+        Qt::WA_TransparentForMouseEvents, isCyexTv);
+    this->ui_.seventvPaintHideButton->setVisible(!isCyexTv);
 
     const bool hidden = getApp()->getSeventvPaints()->isPaintHidden(paint->id);
     this->ui_.seventvPaintHideButton->setText(hidden ? "Unhide" : "Hide");
