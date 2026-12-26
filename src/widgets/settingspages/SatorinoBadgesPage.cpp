@@ -14,7 +14,6 @@
 #include <QHBoxLayout>
 #include <QHideEvent>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
@@ -296,35 +295,9 @@ void SatorinoBadgesPage::toggle(bool enable)
         return;
     }
 
-    auto *warning = new QMessageBox(this);
-    warning->setAttribute(Qt::WA_DeleteOnClose);
-    warning->setIcon(QMessageBox::Warning);
-    warning->setWindowTitle(u"satorino - Badge farmer"_s);
-    warning->setTextFormat(Qt::PlainText);
-    warning->setText(u"Turn on the badge farmer at your own risk?"_s);
-    warning->setInformativeText(
-        u"It tells Twitch that you're watching streams that you don't have "
-        "open. Twitch doesn't support this and it may break their rules. They "
-        "could take the badges away again, or suspend your account.\n\n"
-        "It uses the account that's selected in satorino, and may count as a "
-        "viewer in the streams it watches."_s);
-    auto *accept = warning->addButton(u"Turn on"_s, QMessageBox::AcceptRole);
-    auto *cancel = warning->addButton(QMessageBox::Cancel);
-    warning->setDefaultButton(cancel);
-    warning->setEscapeButton(cancel);
-    QObject::connect(warning, &QMessageBox::finished, this,
-                     [this, warning, accept] {
-                         auto *farmer = BadgeFarmer::instance();
-                         if (farmer != nullptr &&
-                             warning->clickedButton() == accept)
-                         {
-                             farmer->enable();
-                         }
-                         // Also undoes the tick if it was cancelled
-                         this->enabled_->setChecked(
-                             getSettings()->satorinoBadgeFarmerEnabled);
-                     });
-    warning->open();
+    farmer->enable();
+    // Also undoes the tick if it could not be turned on
+    this->enabled_->setChecked(getSettings()->satorinoBadgeFarmerEnabled);
 }
 
 void SatorinoBadgesPage::refresh()

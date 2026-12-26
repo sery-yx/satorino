@@ -6,6 +6,7 @@
 
 #include "common/Aliases.hpp"
 #include "common/Channel.hpp"
+#include "player/PlayerOptions.hpp"
 #include "widgets/BaseWidget.hpp"
 #include "widgets/splits/SplitCommon.hpp"
 
@@ -30,6 +31,8 @@ class MessageView;
 class SplitHeader;
 class TooltipWidget;
 class PinnedMessageBanner;
+class PlayerChannel;
+class PlayerView;
 class PollBanner;
 class PredictionBanner;
 class SplitInput;
@@ -67,6 +70,8 @@ public:
     pajlada::Signals::NoArgSignal channelChanged;
     pajlada::Signals::NoArgSignal focused;
     pajlada::Signals::NoArgSignal focusLost;
+    /// The player was added, removed, started, stopped or muted
+    pajlada::Signals::NoArgSignal playerChanged;
 
     ChannelView &getChannelView();
     SplitInput &getInput();
@@ -89,6 +94,11 @@ public:
     /// Channel login the /automod queue is filtered to, empty for all
     void setAutoModChannelFilter(QString channel);
     QString getAutoModChannelFilter() const;
+
+    /// Only set while this split shows a player instead of a chat
+    PlayerView *getPlayerView() const;
+    /// Used for the next player, this doesn't change a current one
+    void setPlayerOptions(PlayerOptions options);
 
     std::optional<bool> checkSpellingOverride() const;
     void setCheckSpellingOverride(std::optional<bool> override);
@@ -149,6 +159,8 @@ public:
 
     pajlada::Signals::Signal<Action> actionRequested;
     pajlada::Signals::Signal<ChannelPtr> openSplitRequested;
+    pajlada::Signals::Signal<std::shared_ptr<PlayerChannel>>
+        openPlayerRequested;
 
     pajlada::Signals::Signal<SplitDirection, Split *> insertSplitRequested;
 
@@ -204,11 +216,15 @@ private:
 
     TwitchChannel *twitchOverlayChannel() const;
     void wireTwitchBanners(TwitchChannel *tc);
+    void updateKickPredictionBanner();
     void clearBannerAttention();
     void runDeferredTwitchRefresh();
     void refreshInputState(const QString &inputText);
 
     void updateChannelConnections();
+
+    /// Switches between the chat and the player
+    void updatePlayer();
 
     IndirectChannel channel_;
 
@@ -230,11 +246,15 @@ private:
     QString lastPollBannerKey_;
     bool primingBannerState_{false};
 
+    // only created if this split shows a player (used by the header)
+    PlayerView *playerView_{};
+
     QVBoxLayout *const vbox_;
     SplitHeader *const header_;
     PinnedMessageBanner *const pinnedBanner_;
     PredictionBanner *const predictionBanner_;
     PollBanner *const pollBanner_;
+    PredictionBanner *const kickPredictionBanner_;
     ChannelView *const view_;
     SplitInput *const input_;
     // created the first time this split shows /automod
@@ -242,6 +262,7 @@ private:
     QString autoModChannelFilter_;
     SplitOverlay *const overlay_;
     SplitMpsOverlay *mpsOverlay_{};
+    std::optional<PlayerOptions> playerOptions_;
 
     QPointer<OverlayWindow> overlayWindow_;
 
@@ -258,6 +279,7 @@ private:
     // This signal-holder is cleared whenever this split changes the underlying channel
     pajlada::Signals::SignalHolder channelSignalHolder_;
     pajlada::Signals::SignalHolder twitchBannerSignalHolder_;
+    pajlada::Signals::SignalHolder kickBannerSignalHolder_;
 
     pajlada::Signals::SignalHolder signalHolder_;
     std::vector<boost::signals2::scoped_connection> bSignals_;
@@ -283,6 +305,8 @@ public Q_SLOTS:
     void openRewardQueue();
     void openWhispersInBrowser();
     void openBrowserPlayer();
+    void openPlayer();
+    void openChat();
     void openInStreamlink();
     void openWithCustomScheme();
     void setFiltersDialog();

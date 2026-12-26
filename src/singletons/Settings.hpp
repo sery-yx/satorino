@@ -146,6 +146,11 @@ enum class ChatColorCycleMode : std::uint8_t {
     Rainbow,
 };
 
+enum class ChatBadgeCycleMode : std::uint8_t {
+    InOrder,
+    Random,
+};
+
 enum class TwitchReadConnectionMode : uint8_t {
     Authenticated,
     Anonymous,
@@ -236,6 +241,19 @@ constexpr std::optional<std::string_view> qmagicenumDisplayName(
             return "Random";
         case ChatColorCycleMode::Rainbow:
             return "Rainbow (Turbo/Prime)";
+    }
+    return {};
+}
+
+constexpr std::optional<std::string_view> qmagicenumDisplayName(
+    ChatBadgeCycleMode value) noexcept
+{
+    switch (value)
+    {
+        case ChatBadgeCycleMode::InOrder:
+            return "In order";
+        case ChatBadgeCycleMode::Random:
+            return "Random";
     }
     return {};
 }
@@ -405,6 +423,10 @@ public:
         "/appearance/messages/hideDeletionActions", false};
     BoolSetting colorizeNicknames = {"/appearance/messages/colorizeNicknames",
                                      true};
+    BoolSetting readableUsernameColors = {
+        "/appearance/messages/readableUsernameColors",
+        true,
+    };
     EnumSetting<UsernameDisplayMode> usernameDisplayMode = {
         "/appearance/messages/usernameDisplayMode",
         UsernameDisplayMode::UsernameAndLocalizedName};
@@ -905,6 +927,8 @@ public:
 
     /// Used to offer the changelog after an update
     IntSetting lastSeenBuild = {"/leafyrino/lastSeenBuild", 0};
+    /// The last used volume, used for new player splits
+    IntSetting playerVolume = {"/leafyrino/player/volume", 50};
     IntSetting overlayKnowledgeLevel = {"/misc/overlayKnowledgeLevel", 0};
 
     BoolSetting loadTwitchMessageHistoryOnConnect = {
@@ -1311,6 +1335,14 @@ public:
         {"firebrick", "red", "coral", "orange_red", "chocolate", "golden_rod",
          "yellow_green", "green", "sea_green", "spring_green", "cadet_blue",
          "dodger_blue", "blue", "blue_violet", "hot_pink"},
+    };
+    BoolSetting cycleChatBadge{"/leafyrino/chatBadgeCycle/enabled", false};
+    EnumStringSetting<ChatBadgeCycleMode> chatBadgeCycleMode{
+        "/leafyrino/chatBadgeCycle/mode", ChatBadgeCycleMode::InOrder};
+    // "setID/version" of each picked badge, every badge is used if empty
+    ChatterinoSetting<QStringList> chatBadgeCycleBadges{
+        "/leafyrino/chatBadgeCycle/badges",
+        {},
     };
     BoolSetting hideUnavailableModCommands{
         "/moltorino/hideUnavailableModCommands", true};

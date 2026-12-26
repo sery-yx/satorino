@@ -40,6 +40,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPen>  // satorino: actual stock stroke width for star clamping
+#include <QPolygonF>
 #include <QRectF>
 #include <QTextOption>
 #include <QVector>
@@ -51,6 +52,11 @@ using namespace Qt::StringLiterals;
 
 namespace chatterino {
 namespace {
+
+constexpr int SOUND_ICON_SIZE = 16;
+/// Space between the sound icon and the title
+constexpr int SOUND_ICON_GAP = 3;
+
 // Translates the given rectangle by an amount in the direction to appear like the tab is selected.
 // For example, if location is Top, the rectangle will be translated in the negative Y direction,
 // or "up" on the screen, by amount.
@@ -603,9 +609,18 @@ int NotebookTab::normalTabWidthForHeight(int height) const
     float compactDivider = getCompactDivider(getSettings()->tabStyle);
     // satorino: pinned tabs reserve only the tighter left glyph box and the full title.
     if (this->isPinned())
+    {
+        int titleWidth =
+            static_cast<int>(metrics.horizontalAdvance(this->getTitle()));
+        if (this->sound_ != Sound::None)
+        {
+            titleWidth +=
+                static_cast<int>((SOUND_ICON_SIZE + SOUND_ICON_GAP) * scale);
+        }
         return satorino::pinnedTabWidth(
-            metrics.horizontalAdvance(this->getTitle()), height, scale,
+            titleWidth, height, scale,
             getSettings()->tabStyle == TabStyle::Compact);
+    }
     if (this->hasXButton())
     {
         width = static_cast<int>(metrics.horizontalAdvance(this->getTitle()) +
@@ -615,6 +630,11 @@ int NotebookTab::normalTabWidthForHeight(int height) const
     {
         width = static_cast<int>(metrics.horizontalAdvance(this->getTitle()) +
                                  (16 / compactDivider * scale));
+    }
+
+    if (this->sound_ != Sound::None)
+    {
+        width += static_cast<int>((SOUND_ICON_SIZE + SOUND_ICON_GAP) * scale);
     }
 
     if (static_cast<float>(height) > 150 * scale)
@@ -982,6 +1002,28 @@ bool NotebookTab::isLive() const
     return this->isLive_;
 }
 
+void NotebookTab::setSound(Sound sound)
+{
+    if (this->sound_ == sound)
+    {
+        return;
+    }
+
+    const bool resize = (this->sound_ == Sound::None) != (sound == Sound::None);
+    this->sound_ = sound;
+    if (sound == Sound::None)
+    {
+        this->mouseOverSound_ = false;
+        this->mouseDownSound_ = false;
+    }
+    if (resize)
+    {
+        this->refreshSize();
+        this->notebook_->refresh();
+    }
+    this->update();
+}
+
 HighlightState NotebookTab::highlightState() const
 {
     return this->highlightState_;
@@ -1297,24 +1339,19 @@ void NotebookTab::paintEvent(QPaintEvent *)
     QRect rect(0, 0, this->width() - rectW, height);
 
     // draw text
-    int offset = int(scale * 4 / compactDivider);
-    QRect textRect(offset, 0, this->width() - offset - offset, height);
-    translateRectForLocation(textRect, this->tabLocation_,
-                             this->selected_ ? -1 : -2);
+    QRect textRect = this->getContentRect();
 
-    if (this->shouldDrawXButton())  // satorino: pins reserve the left instead
+    const QRect soundRect = this->getSoundRect();
+    if (!soundRect.isNull())
     {
-        textRect.setRight(textRect.right() - this->height() / 2);
-    }
-
-    if (this->isPinned())
-    {
-        textRect = satorino::pinnedTabTitleRect(
-            textRect, this->getXRect(), int(2 * scale));  // satorino: left pin
+        this->paintSoundIcon(painter, soundRect, colors.text);
+        // the icon is centered together with the title
+        textRect.setLeft(soundRect.right() + 1 +
+                         static_cast<int>(SOUND_ICON_GAP * scale));
     }
 
     int width = metrics.horizontalAdvance(this->getTitle());
-    Qt::Alignment alignment = width > textRect.width()
+    Qt::Alignment alignment = width > textRect.width() || !soundRect.isNull()
                                   ? Qt::AlignLeft | Qt::AlignVCenter
                                   : Qt::AlignHCenter | Qt::AlignVCenter;
 
@@ -1491,6 +1528,15 @@ bool NotebookTab::shouldDrawXButton() const
 
 void NotebookTab::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::LeftButton &&
+        this->getSoundRect().contains(event->pos()))
+    {
+        // mutes without selecting the tab
+        this->mouseDownSound_ = true;
+        this->update();
+        return;
+    }
+
     if (event->button() == Qt::LeftButton)
     {
         this->mouseDown_ = true;
@@ -1520,6 +1566,21 @@ void NotebookTab::mousePressEvent(QMouseEvent *event)
 
 void NotebookTab::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (this->mouseDownSound_)
+    {
+        this->mouseDownSound_ = false;
+        if (event->button() == Qt::LeftButton &&
+            this->getSoundRect().contains(event->pos()))
+        {
+            if (auto *container = dynamic_cast<SplitContainer *>(this->page))
+            {
+                container->toggleMuted();
+            }
+        }
+        this->update();
+        return;
+    }
+
     this->mouseDown_ = false;
 
     // satorino: pins cannot be closed by middle-click or the indicator area.
@@ -1568,6 +1629,14 @@ void NotebookTab::mouseReleaseEvent(QMouseEvent *event)
 
 void NotebookTab::mouseDoubleClickEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::LeftButton &&
+        this->getSoundRect().contains(event->pos()))
+    {
+        // a quick second click on the icon shouldn't rename the tab
+        this->mousePressEvent(event);
+        return;
+    }
+
     const auto canRenameTab = this->notebook_->getAllowUserTabManagement() &&
                               getSettings()->disableTabRenamingOnClick == false;
 
@@ -1599,6 +1668,7 @@ void NotebookTab::enterEvent(QEvent *event)
 void NotebookTab::leaveEvent(QEvent *event)
 {
     this->mouseOverX_ = false;
+    this->mouseOverSound_ = false;
     this->mouseOver_ = false;
 
     this->update();
@@ -1657,6 +1727,13 @@ void NotebookTab::dropEvent(QDropEvent *event)
 
 void NotebookTab::mouseMoveEvent(QMouseEvent *event)
 {
+    const bool overSound = this->getSoundRect().contains(event->pos());
+    if (overSound != this->mouseOverSound_)
+    {
+        this->mouseOverSound_ = overSound;
+        this->update();
+    }
+
     if (this->hasXButton())  // satorino: the pin has no close-button hover state
     {
         bool overX = this->getXRect().contains(event->pos());
@@ -1725,6 +1802,89 @@ QRect NotebookTab::getXRect() const
     }
 
     return xRect;
+}
+
+QRect NotebookTab::getContentRect() const
+{
+    float scale = this->scale();
+    float compactDivider = getCompactDivider(getSettings()->tabStyle);
+    int offset = int(scale * 4 / compactDivider);
+    int height = int(scale * NOTEBOOK_TAB_HEIGHT);
+
+    QRect rect(offset, 0, this->width() - offset - offset, height);
+    translateRectForLocation(rect, this->tabLocation_,
+                             this->selected_ ? -1 : -2);
+
+    if (this->shouldDrawXButton())
+    {
+        rect.setRight(rect.right() - this->height() / 2);
+    }
+
+    if (this->isPinned())
+    {
+        // satorino: pins reserve the left instead
+        rect = satorino::pinnedTabTitleRect(rect, this->getXRect(),
+                                            int(2 * scale));
+    }
+
+    return rect;
+}
+
+QRect NotebookTab::getSoundRect() const
+{
+    if (this->sound_ == Sound::None)
+    {
+        return {};
+    }
+
+    float scale = this->scale();
+    auto metrics =
+        getApp()->getFonts()->getFontMetrics(FontStyle::UiTabs, scale);
+    auto content = this->getContentRect();
+    int size = static_cast<int>(SOUND_ICON_SIZE * scale);
+
+    // centered together with the title if both fit
+    int width = size + static_cast<int>(SOUND_ICON_GAP * scale) +
+                static_cast<int>(metrics.horizontalAdvance(this->getTitle()));
+    int left = content.left() + std::max(0, (content.width() - width) / 2);
+
+    return {left, content.center().y() - (size / 2), size, size};
+}
+
+void NotebookTab::paintSoundIcon(QPainter &painter, QRect rect, QColor color)
+{
+    if (this->mouseOverSound_)
+    {
+        painter.fillRect(rect,
+                         QColor(0, 0, 0, this->mouseDownSound_ ? 128 : 64));
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    // drawn on a 16x16 grid, the player's icons are too thin for this size
+    painter.translate(rect.topLeft());
+    painter.scale(rect.width() / 16.0, rect.height() / 16.0);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawPolygon(
+        QPolygonF{{2, 6}, {5, 6}, {9, 2.5}, {9, 13.5}, {5, 10}, {2, 10}});
+
+    painter.setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap));
+    painter.setBrush(Qt::NoBrush);
+    if (this->sound_ == Sound::Muted)
+    {
+        painter.drawLine(QPointF(11, 6), QPointF(15, 10));
+        painter.drawLine(QPointF(11, 10), QPointF(15, 6));
+    }
+    else
+    {
+        // in 1/16th of a degree
+        painter.drawArc(QRectF(6.2, 5.2, 5.6, 5.6), -50 * 16, 100 * 16);
+        painter.drawArc(QRectF(3.5, 2.5, 11, 11), -50 * 16, 100 * 16);
+    }
+
+    painter.restore();
 }
 
 }  // namespace chatterino

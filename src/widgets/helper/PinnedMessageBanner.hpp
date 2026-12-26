@@ -77,7 +77,7 @@ private:
 
     std::optional<QDateTime> endsAt_;
     std::optional<QDateTime> pinnedAt_;
-    TwitchChannel *twitchChannel_{};
+    TwitchChannel *twitchChannel_{};  // satorino: for refreshEmotes
     QTimer *countdownTimer_{};
 
     std::vector<pajlada::Signals::ScopedConnection> managedConnections_;

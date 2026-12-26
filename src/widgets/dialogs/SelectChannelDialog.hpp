@@ -42,8 +42,9 @@ namespace chatterino {
 
 class EditableModelView;
 class IndirectChannel;
-class MicroNotebook;
+class SizedNotebook;
 class Channel;
+class SizedNotebook;
 using ChannelPtr = std::shared_ptr<Channel>;
 
 class SelectChannelDialog final : public BaseWindow
@@ -100,17 +101,21 @@ private:
 
         QLineEdit *youtubeName;
 
+        QComboBox *playerPlatform;
+        QLineEdit *playerName;
+
         QListWidget *multiView;
         QComboBox *multiIndicatorMode;
         QCheckBox *multiTintByPlatform;
         QCheckBox *multiShowTwitchOverlays;
         QCheckBox *multiCombinedViewerCount;
 
-        MicroNotebook *notebook;
+        SizedNotebook *notebook;
         QWidget *twitchPage;
         QWidget *kickPage;
         QWidget *youtubePage;
         QWidget *multiPage;
+        QWidget *playerPage;
     } ui_{};
 
     // satorino: fills the list of mentions tabs and selects one by ID

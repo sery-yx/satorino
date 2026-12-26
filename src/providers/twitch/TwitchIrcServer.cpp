@@ -1065,6 +1065,7 @@ void TwitchIrcServer::onMessageSendRequested(
 
     sent = true;
     this->chatColorCycler_.onMessageSent(channel);
+    this->chatBadgeCycler_.onMessageSent(channel);
 }
 
 void TwitchIrcServer::onReplySendRequested(
@@ -1092,6 +1093,7 @@ void TwitchIrcServer::onReplySendRequested(
     }
     sent = true;
     this->chatColorCycler_.onMessageSent(channel);
+    this->chatBadgeCycler_.onMessageSent(channel);
 }
 
 const IndirectChannel &TwitchIrcServer::getWatchingChannel() const

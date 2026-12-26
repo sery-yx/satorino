@@ -406,6 +406,18 @@ rewrites every satorino commit on each sync and invalidates any patches or
 branches you hand out. rerere records each conflict resolution once and
 replays it on every later sync, which is what makes repeated merges cheap.
 
+Last sync: 2026-12-26, up to `ed68547fe`. Watch for these next time:
+
+- `NotebookTab::event` is defined in `NotebookTabSatorino.cpp`, including
+  Leafyrino's mute tooltip. A second one in `NotebookTab.cpp` breaks the build.
+- `NotebookTab::getContentRect` leaves room for the pin on pinned tabs, so the
+  title and the mute icon use the same area.
+- `PinnedMessageBanner` keeps `twitchChannel_`, which Leafyrino removed, for
+  `refreshEmotes`.
+- Kick's prediction banner also follows the chat bubble button.
+- `satorino-windows-test.yml` needs the same Qt modules as `build.yml`. The
+  player split needs `qtmultimedia`.
+
 After a conflicted merge: resolve, `git add`, `git commit`, re-run the script
 (it should then report "Already up to date."), and walk the post-sync
 checklist above.
@@ -1664,8 +1676,7 @@ the timer and requests.
 ## Badge farmer
 
 Settings -> Badges earns Twitch's global event badges by watching streams that
-aren't open anywhere. It's off by default, and turning it on always shows a
-warning first: Twitch doesn't support this. The method comes from
+aren't open anywhere. It's off by default. The method comes from
 [twitch-badge-farmer](https://github.com/FrostyDeFreeze/twitch-badge-farmer)
 (MIT, credited in About).
 

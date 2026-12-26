@@ -188,6 +188,16 @@ bool NotebookTab::event(QEvent *event)
             event->accept();
             return true;
         }
+        if (const auto sound = this->getSoundRect();
+            sound.contains(help->pos()))
+        {
+            QToolTip::showText(help->globalPos(),
+                               this->sound_ == Sound::Playing ? "Mute tab"
+                                                              : "Unmute tab",
+                               this, sound);
+            event->accept();
+            return true;
+        }
         if (this->showStreamPreview())
         {
             event->accept();

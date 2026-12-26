@@ -20,6 +20,8 @@
 #include "controllers/notifications/NotificationController.hpp"
 #include "messages/Image.hpp"
 #include "messages/Message.hpp"
+#include "player/PlayerChannel.hpp"
+#include "player/PlayerOptions.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/twitch/api/Helix.hpp"
@@ -50,6 +52,7 @@
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CommonTexts.hpp"
 #include "widgets/Label.hpp"
+#include "widgets/splits/PlayerView.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitContainer.hpp"
 #include "widgets/TooltipWidget.hpp"
@@ -1171,8 +1174,59 @@ void SplitHeader::setAutoModReviewBar(AutoModReviewBar *bar)
                     Channel::Type::TwitchAutomod);
 }
 
+std::unique_ptr<QMenu> SplitHeader::createPlayerMenu()
+{
+    const auto &h = getApp()->getHotkeys();
+    auto menu = std::make_unique<QMenu>();
+
+    menu->addAction(
+        "Change channel",
+        h->getDisplaySequence(HotkeyCategory::Split, "changeChannel"),
+        this->split_, &Split::changeChannel);
+    menu->addAction("Close",
+                    h->getDisplaySequence(HotkeyCategory::Split, "delete"),
+                    this->split_, &Split::deleteFromContainer);
+    menu->addSeparator();
+
+    this->split_->getPlayerView()->addMenuItems(menu.get());
+    menu->addSeparator();
+
+    menu->addAction(
+        "Popup",
+        h->getDisplaySequence(HotkeyCategory::Window, "popup", {{"split"}}),
+        this->split_, &Split::popup);
+    menu->addAction("Open chat in a split", this->split_, &Split::openChat);
+    menu->addAction(
+        OPEN_IN_BROWSER,
+        h->getDisplaySequence(HotkeyCategory::Split, "openInBrowser"),
+        this->split_, &Split::openInBrowser);
+    menu->addAction(
+        OPEN_IN_STREAMLINK,
+        h->getDisplaySequence(HotkeyCategory::Split, "openInStreamlink"),
+        this->split_, &Split::openInStreamlink);
+    if (!getSettings()->customURIScheme.getValue().isEmpty())
+    {
+        menu->addAction(
+            "Open in custom player",
+            h->getDisplaySequence(HotkeyCategory::Split, "openInCustomPlayer"),
+            this->split_, &Split::openWithCustomScheme);
+    }
+    menu->addSeparator();
+
+    auto *subMenu = menu->addMenu("How to...");
+    subMenu->addAction("move split", this->split_, &Split::explainMoving);
+    subMenu->addAction("add/split", this->split_, &Split::explainSplitting);
+
+    return menu;
+}
+
 std::unique_ptr<QMenu> SplitHeader::createMainMenu()
 {
+    if (this->split_->getPlayerView() != nullptr)
+    {
+        return this->createPlayerMenu();
+    }
+
     // top level menu
     const auto &h = getApp()->getHotkeys();
     auto menu = std::make_unique<QMenu>();
@@ -1223,28 +1277,32 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                         &Split::toggleBannerVisibility);
     }
 
-    if (twitchChannel)
+    if (twitchChannel || kickChannel)
     {
         menu->addSeparator();
 
         auto *bannersMenu =
             menu->addMenu(QStringLiteral("Banners in this split"));
-        const bool hideAll = this->split_->perSplitHidePinnedMessage() &&
-                             this->split_->perSplitHidePrediction() &&
-                             this->split_->perSplitHidePoll();
-        auto *hideAllBannersAction =
-            bannersMenu->addAction(QStringLiteral("Hide all"));
-        hideAllBannersAction->setCheckable(true);
-        hideAllBannersAction->setChecked(hideAll);
-        QObject::connect(hideAllBannersAction, &QAction::toggled, this->split_,
-                         &Split::setPerSplitHideAllBanners);
-        bannersMenu->addSeparator();
-        auto *hidePinnedAction =
-            bannersMenu->addAction(QStringLiteral("Hide pinned message"));
-        hidePinnedAction->setCheckable(true);
-        hidePinnedAction->setChecked(this->split_->perSplitHidePinnedMessage());
-        QObject::connect(hidePinnedAction, &QAction::toggled, this->split_,
-                         &Split::setPerSplitHidePinnedMessage);
+        if (twitchChannel)
+        {
+            const bool hideAll = this->split_->perSplitHidePinnedMessage() &&
+                                 this->split_->perSplitHidePrediction() &&
+                                 this->split_->perSplitHidePoll();
+            auto *hideAllBannersAction =
+                bannersMenu->addAction(QStringLiteral("Hide all"));
+            hideAllBannersAction->setCheckable(true);
+            hideAllBannersAction->setChecked(hideAll);
+            QObject::connect(hideAllBannersAction, &QAction::toggled,
+                             this->split_, &Split::setPerSplitHideAllBanners);
+            bannersMenu->addSeparator();
+            auto *hidePinnedAction =
+                bannersMenu->addAction(QStringLiteral("Hide pinned message"));
+            hidePinnedAction->setCheckable(true);
+            hidePinnedAction->setChecked(
+                this->split_->perSplitHidePinnedMessage());
+            QObject::connect(hidePinnedAction, &QAction::toggled, this->split_,
+                             &Split::setPerSplitHidePinnedMessage);
+        }
         auto *hidePredictionAction =
             bannersMenu->addAction(QStringLiteral("Hide prediction"));
         hidePredictionAction->setCheckable(true);
@@ -1252,24 +1310,34 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
             this->split_->perSplitHidePrediction());
         QObject::connect(hidePredictionAction, &QAction::toggled, this->split_,
                          &Split::setPerSplitHidePrediction);
-        auto *hidePollAction =
-            bannersMenu->addAction(QStringLiteral("Hide poll"));
-        hidePollAction->setCheckable(true);
-        hidePollAction->setChecked(this->split_->perSplitHidePoll());
-        QObject::connect(hidePollAction, &QAction::toggled, this->split_,
-                         &Split::setPerSplitHidePoll);
+        if (twitchChannel)
+        {
+            auto *hidePollAction =
+                bannersMenu->addAction(QStringLiteral("Hide poll"));
+            hidePollAction->setCheckable(true);
+            hidePollAction->setChecked(this->split_->perSplitHidePoll());
+            QObject::connect(hidePollAction, &QAction::toggled, this->split_,
+                             &Split::setPerSplitHidePoll);
+        }
 
         menu->addAction(QStringLiteral("Restore dismissed banners"),
                         this->split_, &Split::recoverDismissedBanners);
         menu->addSeparator();
     }
-    else if (kickChannel || youtubeChannel)
+    else if (youtubeChannel)
     {
         menu->addSeparator();
     }
 
     if (twitchChannel || kickChannel || youtubeChannel)
     {
+        if (HAVE_STREAM_PLAYER && PlayerChannel::fromChat(*selected))
+        {
+            menu->addAction(
+                OPEN_PLAYER,
+                h->getDisplaySequence(HotkeyCategory::Split, "openPlayer"),
+                this->split_, &Split::openPlayer);
+        }
         menu->addAction(
             OPEN_IN_BROWSER,
             h->getDisplaySequence(HotkeyCategory::Split, "openInBrowser"),
@@ -2336,6 +2404,7 @@ void SplitHeader::toggleFollow()
         .channel = channel,
         .twitchChannel = twitchChannel,
         .kickChannel = nullptr,
+        .executor = getApp()->getAccounts()->twitch.getCurrent(),
     };
     const auto text = command == QStringLiteral("/unfollow")
                           ? commands::unfollow(ctx)

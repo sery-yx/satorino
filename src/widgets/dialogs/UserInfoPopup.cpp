@@ -814,7 +814,7 @@ MessagePtr makeUsercardModLogMessage(const GqlUsercardMessage &message,
     }
 
     auto color = QColor(message.senderColor);
-    const auto userColor = color.isValid() ? MessageColor(color)
+    const auto userColor = color.isValid() ? MessageColor::username(color)
                                            : MessageColor(MessageColor::Text);
 
     MessageBuilder builder;
@@ -5893,6 +5893,7 @@ void UserInfoPopup::toggleUsercardFollow()
         .twitchChannel =
             dynamic_cast<TwitchChannel *>(this->underlyingChannel_.get()),
         .kickChannel = nullptr,
+        .executor = getApp()->getAccounts()->twitch.getCurrent(),
     };
     const auto text = command == QStringLiteral("/unfollow")
                           ? commands::unfollow(ctx)

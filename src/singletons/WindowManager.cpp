@@ -126,8 +126,6 @@ namespace chatterino {
 const QString WindowManager::WINDOW_LAYOUT_FILENAME(
     QStringLiteral("window-layout.json"));
 
-using SplitNode = SplitContainer::Node;
-
 void WindowManager::showSettingsDialog(QWidget *parent,
                                        SettingsDialogPreference preference)
 {
@@ -266,6 +264,7 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
                                       });
     this->forceLayoutChannelViewsListener.add(settings.colorUsernames);
     this->forceLayoutChannelViewsListener.add(settings.boldUsernames);
+    this->forceLayoutChannelViewsListener.add(settings.readableUsernameColors);
     this->forceLayoutChannelViewsListener.add(
         settings.showBlockedTermAutomodMessages);
     this->forceLayoutChannelViewsListener.add(
