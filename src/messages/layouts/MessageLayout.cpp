@@ -14,7 +14,6 @@
 #include "messages/Message.hpp"
 #include "messages/MessageElement.hpp"
 #include "messages/Selection.hpp"
-#include "providers/cyextv/CyexTvLookup.hpp"
 #include "providers/satorino/SatorinoBadges.hpp"
 #include "providers/seventv/SeventvBadges.hpp"
 #include "singletons/Resources.hpp"
@@ -218,7 +217,6 @@ bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
     {
         layoutRequired |= this->updateSatorinoBadges();
     }
-    layoutRequired |= this->pendingBadge_ && this->pendingBadge_->resolved;
     layoutRequired |= this->flags.has(MessageLayoutFlag::RequiresLayout);
     this->flags.unset(MessageLayoutFlag::RequiresLayout);
 
@@ -452,7 +450,6 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
     }
 
     container.endLayout();
-    this->pendingBadge_ = std::move(container.pendingBadge);
     this->height_ = container.getHeight();
     this->firstLineHeight_ = container.getFirstLineHeight();
     this->width_ = static_cast<int>(container.getWidth());

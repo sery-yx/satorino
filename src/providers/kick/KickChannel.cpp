@@ -12,6 +12,7 @@
 #include "messages/MessageElement.hpp"
 #include "messages/MessageFlag.hpp"
 #include "messages/MessageThread.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickApi.hpp"
@@ -64,6 +65,11 @@ KickChannel::~KickChannel()
         if (eventApi)
         {
             eventApi->unsubscribeKickChannel(QString::number(this->userID()));
+        }
+        if (auto *cyexTv = app->getCyexTv(); cyexTv && this->userID() != 0)
+        {
+            cyexTv->leaveChannel(
+                {cyextv::Platform::Kick, QString::number(this->userID())});
         }
     }
 }
@@ -613,6 +619,19 @@ void KickChannel::setUserInfo(UserInit init)
     auto oldUserID = std::exchange(this->userID_, init.userID);
     auto oldChannelID = std::exchange(this->channelID_, init.channelID);
     auto oldRoomID = std::exchange(this->roomID_, init.roomID);
+
+    if (auto *cyexTv = getApp()->getCyexTv();
+        cyexTv && oldUserID != this->userID())
+    {
+        cyexTv->leaveChannel(
+            {cyextv::Platform::Kick, QString::number(oldUserID)});
+        if (this->userID() != 0)
+        {
+            cyexTv->joinChannel(
+                {cyextv::Platform::Kick, QString::number(this->userID())},
+                this->weak_from_this());
+        }
+    }
 
     if (oldChannelID != this->channelID() || oldRoomID != this->roomID())
     {

@@ -367,7 +367,8 @@ void SatorinoPage::addEmotePriority(GeneralPageView &layout)
         },
         this->managedConnections_);
 
-    layout.addWidget(group, {"Emote priority", "Twitch", "7TV", "FFZ", "BTTV"});
+    layout.addWidget(
+        group, {"Emote priority", "Twitch", "7TV", "FFZ", "BTTV", "cyex.tv"});
 }
 
 // satorino: snapshots are cheap and update only while this page is visible.

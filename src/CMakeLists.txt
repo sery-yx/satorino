@@ -430,6 +430,8 @@ set(SOURCE_FILES
         messages/MessageSink.hpp
         messages/MessageThread.cpp
         messages/MessageThread.hpp
+        messages/NamePaint.cpp
+        messages/NamePaint.hpp
 
         messages/layouts/MessageLayout.cpp
         messages/layouts/MessageLayout.hpp
@@ -514,6 +516,23 @@ set(SOURCE_FILES
 
         providers/colors/ColorProvider.cpp
         providers/colors/ColorProvider.hpp
+
+        providers/cyextv/CyexTv.cpp
+        providers/cyextv/CyexTv.hpp
+        providers/cyextv/CyexTvBadgeElement.cpp
+        providers/cyextv/CyexTvBadgeElement.hpp
+        providers/cyextv/CyexTvData.cpp
+        providers/cyextv/CyexTvData.hpp
+        providers/cyextv/CyexTvEvents.cpp
+        providers/cyextv/CyexTvEvents.hpp
+        providers/cyextv/CyexTvLookup.cpp
+        providers/cyextv/CyexTvLookup.hpp
+        providers/cyextv/CyexTvModifiers.cpp
+        providers/cyextv/CyexTvModifiers.hpp
+        providers/cyextv/CyexTvNameFonts.cpp
+        providers/cyextv/CyexTvNameFonts.hpp
+        providers/cyextv/CyexTvPaint.cpp
+        providers/cyextv/CyexTvPaint.hpp
 
         providers/emoji/Emojis.cpp
         providers/emoji/Emojis.hpp
@@ -807,6 +826,7 @@ set(SOURCE_FILES
         util/HttpServer.hpp
         util/ImageUploader.cpp
         util/ImageUploader.hpp
+        util/PreferredPlatform.hpp
         util/IncognitoBrowser.cpp
         util/IncognitoBrowser.hpp
         util/IpcQueue.cpp
@@ -1230,20 +1250,6 @@ set(SOURCE_FILES
         controllers/flags/SatorinoSuspiciousUsers.hpp
         util/EmotePopupGroups.cpp
         util/EmotePopupGroups.hpp
-        providers/cyextv/CyexTvBadges.cpp
-        providers/cyextv/CyexTvBadges.hpp
-        providers/cyextv/CyexTvData.cpp
-        providers/cyextv/CyexTvData.hpp
-        providers/cyextv/CyexTvEvents.cpp
-        providers/cyextv/CyexTvEvents.hpp
-        providers/cyextv/CyexTvLookup.cpp
-        providers/cyextv/CyexTvLookup.hpp
-        providers/cyextv/CyexTvModifiers.cpp
-        providers/cyextv/CyexTvModifiers.hpp
-        providers/cyextv/CyexTvNameFonts.cpp
-        providers/cyextv/CyexTvNameFonts.hpp
-        providers/cyextv/CyexTvPaint.cpp
-        providers/cyextv/CyexTvPaint.hpp
         singletons/SatorinoStartupUpdate.cpp
         singletons/SatorinoStartupUpdate.hpp
         providers/satorino/BadgeStream.cpp

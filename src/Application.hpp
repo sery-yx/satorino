@@ -65,7 +65,7 @@ class JilChatBadges;
 class LimerinoBadges;
 class BadgeHQBadges;
 class MoltorinoSupporterBadges;
-class CyexTvBadges;  // satorino
+class CyexTv;  // satorino
 class SatorinoBadges;
 class RepeatedMessageDetector;
 namespace automod {
@@ -134,7 +134,7 @@ public:
     virtual LimerinoBadges *getLimerinoBadges() = 0;
     virtual BadgeHQBadges *getBadgeHQBadges() = 0;
     virtual MoltorinoSupporterBadges *getMoltorinoSupporterBadges() = 0;
-    virtual CyexTvBadges *getCyexTvBadges() = 0;  // satorino
+    virtual CyexTv *getCyexTv() = 0;  // satorino
     virtual SatorinoBadges *getSatorinoBadges() = 0;
     virtual RepeatedMessageDetector *getRepeatedMessageDetector() = 0;
     virtual automod::AutoModReviewController *getAutoModReview() = 0;
@@ -234,7 +234,7 @@ private:
     std::unique_ptr<LimerinoBadges> limerinoBadges;
     std::unique_ptr<BadgeHQBadges> badgeHQBadges;
     std::unique_ptr<MoltorinoSupporterBadges> moltorinoSupporterBadges;
-    std::unique_ptr<CyexTvBadges> cyexTvBadges;  // satorino
+    std::unique_ptr<CyexTv> cyexTv;  // satorino
     std::unique_ptr<SatorinoBadges> satorinoBadges;
     std::unique_ptr<RepeatedMessageDetector> repeatedMessageDetector;
     std::unique_ptr<automod::AutoModReviewController> autoModReview;
@@ -304,7 +304,7 @@ public:
     LimerinoBadges *getLimerinoBadges() override;
     BadgeHQBadges *getBadgeHQBadges() override;
     MoltorinoSupporterBadges *getMoltorinoSupporterBadges() override;
-    CyexTvBadges *getCyexTvBadges() override;  // satorino
+    CyexTv *getCyexTv() override;  // satorino
     SatorinoBadges *getSatorinoBadges() override;
     RepeatedMessageDetector *getRepeatedMessageDetector() override;
     automod::AutoModReviewController *getAutoModReview() override;

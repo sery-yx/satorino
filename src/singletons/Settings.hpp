@@ -109,6 +109,11 @@ enum class StreamLinkPreferredQuality : std::uint8_t {
     AudioOnly,
 };
 
+enum class PreferredPlatform : std::uint8_t {
+    SevenTV,
+    CyexTv,
+};
+
 enum class TabStyle : std::uint8_t {
     Normal,
     Compact,
@@ -470,6 +475,13 @@ public:
         "/misc/displaySevenTVPaintShadows", true};
     BoolSetting largeSevenTVPaintShadows = {"/misc/largeSevenTVPaintShadows",
                                             true};
+    BoolSetting displayCyexTvPaints = {"/misc/displayCyexTvPaints", true};
+    /// Whose paint or avatar is shown if both have one
+    EnumStringSetting<PreferredPlatform> preferredPlatform = {
+        "/misc/preferredPlatform",
+        PreferredPlatform::SevenTV,
+    };
+    BoolSetting displayCyexTvNameFonts = {"/misc/displayCyexTvNameFonts", true};
     BoolSetting boldUsernames = {"/appearance/messages/boldUsernames", true};
     BoolSetting colorUsernames = {"/appearance/messages/colorUsernames", true};
     BoolSetting findAllUsernames = {"/appearance/messages/findAllUsernames",
@@ -547,6 +559,8 @@ public:
     BoolSetting showSelectBadgeButton = {"/client/showSelectBadgeButton", true};
     BoolSetting animateSevenTVBadges = {"/appearance/badges/animateSeventv",
                                         true};
+    BoolSetting animateCyexTvBadges = {"/appearance/badges/animateCyextv",
+                                       true};
     BoolSetting showUserinfoPopupChatters = {
         "/appearance/userinfoPopup/showChatters", true};
     BoolSetting showUserinfoPopupLastLive = {
@@ -731,6 +745,11 @@ public:
                                                true};
     BoolSetting enableSevenTVEventAPI = {"/emotes/seventv/eventapi", true};
     BoolSetting sendSevenTVActivity = {"/emotes/seventv/sendActivity", true};
+    BoolSetting enableCyexTvGlobalEmotes = {"/emotes/cyextv/global", true};
+    BoolSetting enableCyexTvChannelEmotes = {"/emotes/cyextv/channel", true};
+    BoolSetting enableCyexTvPersonalEmotes = {"/emotes/cyextv/personal", true};
+    BoolSetting enableCyexTvModifiers = {"/emotes/cyextv/modifiers", true};
+    BoolSetting enableCyexTvLiveUpdates = {"/emotes/cyextv/liveupdates", true};
 
     BoolSetting allowAvifImages = {"/emotes/allowAvif", true};
 
@@ -922,6 +941,7 @@ public:
     };
     BoolSetting displaySevenTVAnimatedProfile = {
         "/misc/displaySevenTVAnimatedProfile", true};
+    BoolSetting displayCyexTvAvatars = {"/misc/displayCyexTvAvatars", true};
 
     EnumStringSetting<TwitchReadConnectionMode> twitchReadConnectionMode = {
         "/misc/x-7tv/twitchReadConnectionMode",
@@ -1546,6 +1566,24 @@ constexpr magic_enum::customize::customize_t
 
         case chatterino::StreamLinkPreferredQuality::AudioOnly:
             return "Audio only";
+
+        default:
+            return default_tag;
+    }
+}
+
+template <>
+constexpr magic_enum::customize::customize_t
+    magic_enum::customize::enum_name<chatterino::PreferredPlatform>(
+        chatterino::PreferredPlatform value) noexcept
+{
+    switch (value)
+    {
+        case chatterino::PreferredPlatform::SevenTV:
+            return "7TV";
+
+        case chatterino::PreferredPlatform::CyexTv:
+            return "cyex.tv";
 
         default:
             return default_tag;

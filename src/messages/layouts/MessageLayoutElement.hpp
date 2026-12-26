@@ -8,9 +8,13 @@
 #include "controllers/highlights/HighlightMatch.hpp"
 #include "messages/Link.hpp"
 #include "messages/MessageColor.hpp"
+#include "providers/cyextv/CyexTvModifiers.hpp"
 
 #include <pajlada/signals/signalholder.hpp>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPen>
+#include <QPixmap>
 #include <QPoint>
 #include <QRect>
 #include <QRegion>
@@ -19,6 +23,7 @@
 #include <climits>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QPainter;
@@ -26,6 +31,7 @@ class QPainter;
 namespace chatterino {
 class MessageElement;
 class Image;
+class Paint;
 using ImagePtr = std::shared_ptr<Image>;
 enum class FontStyle : uint8_t;
 enum class MessageElementFlag : int64_t;
@@ -127,10 +133,11 @@ protected:
 class LayeredImageLayoutElement : public MessageLayoutElement
 {
 public:
-    LayeredImageLayoutElement(MessageElement &creator,
-                              std::vector<ImagePtr> images,
-                              std::vector<QSizeF> sizes, QSizeF largestSize,
-                              uint32_t modifierFlags = 0);
+    LayeredImageLayoutElement(
+        MessageElement &creator, std::vector<ImagePtr> images,
+        std::vector<QSizeF> sizes, QSizeF largestSize,
+        uint32_t modifierFlags = 0,
+        std::vector<cyextv::Modifiers> layerModifiers = {});
 
     bool removesPreviousSpace() const;
 
@@ -145,12 +152,16 @@ protected:
 
 private:
     bool needsAnimatedPaint() const;
+    /// Whether the layer has to be drawn again for every frame
+    bool isLayerAnimated(size_t index) const;
     QRegion paintModified(QPainter &painter, qreal yOffset);
 
     std::vector<ImagePtr> images_;
     std::vector<QSizeF> sizes_;
     QSizeF contentSize_;
     uint32_t modifierFlags_ = 0;
+    /// The cyex.tv modifiers of each image
+    std::vector<cyextv::Modifiers> layerModifiers_;
 };
 
 class ImageWithBackgroundLayoutElement : public ImageLayoutElement
@@ -195,6 +206,10 @@ public:
     void clearFragmentHighlightContinuity(bool before, bool after) override;
     QString getFragmentTooltip(QPointF point) const override;
 
+    /// Draws the text with `font`. The size and the baseline still have to
+    /// come from the normal font, so that lines keep their height.
+    void setNameFont(QFont font);
+
 protected:
     void addCopyTextToString(QString &str, uint32_t from = 0,
                              uint32_t to = UINT32_MAX) const override;
@@ -213,6 +228,15 @@ protected:
     float dpr_ = 1.0F;  // for 7tv paints
 
 private:
+    QFont font() const;
+    QFontMetricsF fontMetrics() const;
+    /// The baseline relative to the top, if there's a name font
+    std::optional<qreal> nameFontBaseline() const;
+    /// @param topLeft Set to where the result has to be drawn
+    QPixmap paintedName(const Paint &paint, QPointF &topLeft);
+
+    std::unique_ptr<QFont> nameFont_;
+
     /// Rect covering characters [from, to) of this element's text
     QRectF fragmentRect(qsizetype from, qsizetype to) const;
     void paintFragmentHighlights(QPainter &painter, bool foreground) const;

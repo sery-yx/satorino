@@ -237,7 +237,7 @@ public:
         return nullptr;
     }
 
-    CyexTvBadges *getCyexTvBadges() override
+    CyexTv *getCyexTv() override
     {
         return nullptr;
     }
