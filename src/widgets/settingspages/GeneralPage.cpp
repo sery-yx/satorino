@@ -1268,6 +1268,10 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->setTooltip(
             "Badges for Moltorino supporters, top donors, and developers")
         ->addTo(layout);
+    SettingWidget::checkbox("cyex deck", s.showBadgesCyexDeck)
+        ->addKeywords({"cyex", "cyexdeck"})
+        ->setTooltip("Badges that Twitch users got in cyex deck")
+        ->addTo(layout);
     SettingWidget::checkbox("cyex.tv", s.showBadgesCyexTv)
         ->addKeywords({"cyex", "cyextv"})
         ->setTooltip("Badges that users picked on cyex.tv")
@@ -1287,6 +1291,8 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->addTo(layout);
 
     SettingWidget::checkbox("Animate 7TV badges", s.animateSevenTVBadges)
+        ->addTo(layout);
+    SettingWidget::checkbox("Animate cyex deck badges", s.animateCyexDeckBadges)
         ->addTo(layout);
     SettingWidget::checkbox("Animate cyex.tv badges", s.animateCyexTvBadges)
         ->addTo(layout);

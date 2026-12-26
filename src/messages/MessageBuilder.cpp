@@ -30,6 +30,7 @@
 #include "providers/chatsen/ChatsenBadges.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
 #include "providers/colors/ColorProvider.hpp"
+#include "providers/cyexdeck/CyexDeckBadges.hpp"
 #include "providers/cyextv/CyexTv.hpp"
 #include "providers/cyextv/CyexTvBadgeElement.hpp"
 #include "providers/dankchat/DankChatBadges.hpp"
@@ -2353,6 +2354,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         builder.appendLimerinoBadges(userID);
         builder.appendHomiesBadges(userID);
         builder.appendFolhinhaBadges(userID);
+        builder.appendCyexDeckBadges(userID);
         builder.appendCyexTvBadge(
             cyextv::Platform::Twitch,
             twitchChannel ? twitchChannel->roomId() : QString{}, userID);
@@ -4197,6 +4199,20 @@ void MessageBuilder::appendMoltorinoBadges(const QString &userID)
     }
 }
 
+void MessageBuilder::appendCyexDeckBadges(const QString &userID)
+{
+    const auto *cyexDeck = getApp()->getCyexDeckBadges();
+    if (!cyexDeck)
+    {
+        return;
+    }
+    for (const auto &badge : cyexDeck->getBadges(userID))
+    {
+        this->emplace<BadgeElement>(badge, MessageElementFlag::BadgeCyexDeck);
+        this->message().externalBadges.emplace_back(badge->name.string);
+    }
+}
+
 void MessageBuilder::appendCyexTvBadge(cyextv::Platform platform,
                                        const QString &channelID,
                                        const QString &userID)
@@ -4516,6 +4532,7 @@ MessagePtr MessageBuilder::makeSelfBadgePreviewMessage(
     builder.appendLimerinoBadges(userId);
     builder.appendHomiesBadges(userId);
     builder.appendFolhinhaBadges(userId);
+    builder.appendCyexDeckBadges(userId);
     builder.appendCyexTvBadge(cyextv::Platform::Twitch,
                               channel ? channel->roomId() : QString{}, userId);
     builder.appendSatorinoBadge(userId);

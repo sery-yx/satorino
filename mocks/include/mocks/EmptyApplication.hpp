@@ -237,6 +237,11 @@ public:
         return nullptr;
     }
 
+    CyexDeckBadges *getCyexDeckBadges() override
+    {
+        return nullptr;
+    }
+
     CyexTv *getCyexTv() override
     {
         return nullptr;

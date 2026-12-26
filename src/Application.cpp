@@ -43,6 +43,7 @@
 #include "providers/bttv/BttvLiveUpdates.hpp"
 #include "providers/chatsen/ChatsenBadges.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
+#include "providers/cyexdeck/CyexDeckBadges.hpp"
 #include "providers/cyextv/CyexTv.hpp"
 #include "providers/dankchat/DankChatBadges.hpp"
 #include "providers/ffz/FfzBadges.hpp"
@@ -228,6 +229,7 @@ Application::Application(Settings &_settings, const Paths &paths,
     , limerinoBadges(new LimerinoBadges)
     , badgeHQBadges(new BadgeHQBadges)
     , moltorinoSupporterBadges(new MoltorinoSupporterBadges)
+    , cyexDeckBadges(new CyexDeckBadges)
     , cyexTv(new CyexTv)
     , satorinoBadges(new SatorinoBadges)
     , repeatedMessageDetector(new RepeatedMessageDetector)
@@ -303,6 +305,7 @@ void Application::initialize(Settings &settings, const Paths &paths)
     this->jilChatBadges->initialize();
     this->limerinoBadges->initialize();
     this->badgeHQBadges->initialize();
+    this->cyexDeckBadges->initialize();
     this->cyexTv->initialize();
     this->moltorinoSupporterBadges->initialize();
     this->satorinoBadges->initialize();
@@ -631,6 +634,12 @@ MoltorinoSupporterBadges *Application::getMoltorinoSupporterBadges()
     return this->moltorinoSupporterBadges.get();
 }
 
+CyexDeckBadges *Application::getCyexDeckBadges()
+{
+    assert(this->cyexDeckBadges);
+    return this->cyexDeckBadges.get();
+}
+
 CyexTv *Application::getCyexTv()
 {
     // Channels leave when they are destroyed, which can be after stop()
@@ -917,6 +926,7 @@ void Application::stop()
     this->jilChatBadges.reset();
     this->limerinoBadges.reset();
     this->badgeHQBadges.reset();
+    this->cyexDeckBadges.reset();
     this->cyexTv.reset();
     this->twitch.reset();
     this->highlights.reset();

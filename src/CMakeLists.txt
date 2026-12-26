@@ -517,6 +517,9 @@ set(SOURCE_FILES
         providers/colors/ColorProvider.cpp
         providers/colors/ColorProvider.hpp
 
+        providers/cyexdeck/CyexDeckBadges.cpp
+        providers/cyexdeck/CyexDeckBadges.hpp
+
         providers/cyextv/CyexTv.cpp
         providers/cyextv/CyexTv.hpp
         providers/cyextv/CyexTvBadgeElement.cpp

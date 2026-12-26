@@ -105,6 +105,7 @@ enum class MessageElementFlag : int64_t {
     BadgeJilChat = (1LL << 46),
     BadgeBadgeHQ = (1LL << 47),
     BadgeLimerino = (1LL << 48),
+    BadgeCyexDeck = (1LL << 49),  // satorino
     BadgeCyexTv = (1LL << 54),  // satorino
     BadgeSatorino = (1LL << 53),
 
@@ -113,8 +114,8 @@ enum class MessageElementFlag : int64_t {
         BadgeFfz | BadgeSharedChannel | BadgeBttv | BadgeHomiesSupporter |
         BadgeHomies | BadgeHomiesCustom | BadgeMoltorino | BadgeFolhinha |
         BadgeFfzAp | BadgeDankChat | BadgeChatsen | BadgeBluzyrino |
-        BadgeJilChat | BadgeBadgeHQ | BadgeLimerino | BadgeCyexTv |
-        BadgeSatorino,
+        BadgeJilChat | BadgeBadgeHQ | BadgeLimerino | BadgeCyexDeck |
+        BadgeCyexTv | BadgeSatorino,
 
     ChannelName = (1LL << 20),
 

@@ -1177,6 +1177,19 @@ changes. cyex.tv paints have no
 page to open and can't be hidden one by one, so the user card doesn't offer
 that for them.
 
+## cyex deck badges
+
+Badges that Twitch users got in cyex deck, from `src/providers/cyexdeck/`.
+They come from https://api.cyex.tv/v1/deck, which replaced the API the old
+provider used (https://cyex.app/deck/docs/#badges-api). The app loads the list
+of badges and of everyone who shows one, so it doesn't send any user IDs. Both
+are loaded again every 15 minutes with If-None-Match. After an error, it waits
+for Retry-After or one minute.
+
+"cyex deck" under Visible badges turns them off, with the key the old provider
+had (`/appearance/badges/cyex`). "Animate cyex deck badges" is
+`/appearance/badges/animateCyexDeck`. Both are on by default.
+
 ## Stage G batch 24
 
 Satorino's public badge feed supplies one active badge per Twitch ID.

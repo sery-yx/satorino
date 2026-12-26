@@ -546,6 +546,7 @@ public:
     BoolSetting showBadgesHomiesCustom = {"/appearance/badges/homies/custom",
                                           true};
     BoolSetting showBadgesMoltorino = {"/appearance/badges/moltorino", true};
+    BoolSetting showBadgesCyexDeck = {"/appearance/badges/cyex", true};
     BoolSetting showBadgesCyexTv = {"/satorino/badges/cyextv", true};
     BoolSetting showBadgesSatorino = {"/appearance/badges/satorino", true};
     BoolSetting showBadgesFolhinha = {"/appearance/badges/folhinha", true};
@@ -559,6 +560,8 @@ public:
     BoolSetting showSelectBadgeButton = {"/client/showSelectBadgeButton", true};
     BoolSetting animateSevenTVBadges = {"/appearance/badges/animateSeventv",
                                         true};
+    BoolSetting animateCyexDeckBadges = {"/appearance/badges/animateCyexDeck",
+                                         true};
     BoolSetting animateCyexTvBadges = {"/appearance/badges/animateCyextv",
                                        true};
     BoolSetting showUserinfoPopupChatters = {

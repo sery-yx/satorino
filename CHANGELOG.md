@@ -3,6 +3,7 @@
 ## Unversioned
 
 - Minor: Added support for cyex.tv emotes, emote modifiers, badges, name paints, name fonts and avatars.
+- Minor: Added cyex deck badges.
 
 ## 2.5.5
 

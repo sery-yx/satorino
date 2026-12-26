@@ -187,6 +187,8 @@ public:
     void appendCyexTvEmote(const EmotePtr &base, const QString &word,
                            cyextv::Modifiers modifiers);
 
+    void appendCyexDeckBadges(const QString &userID);
+
     /// Appends the cyex.tv badge of the author, and looks up the author's
     /// cosmetics and emotes if they aren't known yet. The user ID and the login
     /// name have to be set.
