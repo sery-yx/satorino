@@ -1145,38 +1145,37 @@ to on. Hovering a tab uses the selected live split's cached header preview,
 or the first live split when that selection has no preview. The pin icon
 keeps its own tooltip. Disabling tab previews leaves header previews enabled.
 
-## Cyex Twitch badges
+## cyex.tv
 
-**General → Advanced → Visible badges → Cyex** controls cyex.tv.
-Keep `/satorino/badges/cyextv` (enabled by default) so existing choices
-survive upgrades. The old Cyex Deck provider and its separate preference
-are retired. Disabling Cyex clears the lookup queue and chatter cache.
+Satorino shows emotes, emote modifiers, badges, name paints, name fonts and
+avatars from cyex.tv on Twitch and Kick. All of it lives in
+`src/providers/cyextv/`, with `CyexTv` as the entry point.
 
-When enabled, Satorino sends Twitch user IDs to api.cyex.tv for badge
-lookup. The API requests use private logging, no credentials and no disk
-cache. The public catalogue is revalidated every 30 minutes with its ETag.
-The client collects new chatters for 250 ms, requests up to 100 at a time
-and spaces request starts by at least 500 ms across both endpoints. A 429
-or 503 pauses both according to Retry-After and local backoff. The queue
-holds up to 5,000 distinct pending IDs. The in-memory cache holds up to
-20,000 results for ten minutes with a badge or five minutes without one.
+Settings are on the General page and on by default:
 
-Only rows waiting for a newly resolved badge need to rebuild on lookup.
-After three failed attempts, up to 5,000 weak references allow a later
-message to reconnect earlier rows without keeping those rows alive.
-Message filters see only badges known when the message was built.
-The name in the tooltip comes from the catalogue. Chat uses the 18, 36
-and 72 px WebP files, the shared image budget and animation clock, and
-device-pixel alignment when downsampling.
+| Setting | Key |
+| --- | --- |
+| Global, channel and personal emotes | `/emotes/cyextv/global`, `channel`, `personal` |
+| Emote modifiers such as `Name+w+f` | `/emotes/cyextv/modifiers` |
+| Live updates | `/emotes/cyextv/liveupdates` |
+| Badges, under Visible badges | `/satorino/badges/cyextv` |
+| Animated badges | `/appearance/badges/animateCyextv` |
+| Name paints and name fonts | `/misc/displayCyexTvPaints`, `displayCyexTvNameFonts` |
+| Avatars in the user card | `/misc/displayCyexTvAvatars` |
+| Preferred platform | `/misc/preferredPlatform` |
 
-Sync hot files include `MessageLayout` and `MessageLayoutContainer`
-(row refresh), `src/messages/layouts/MessageLayoutElement.cpp`
-(shared sampling), `src/messages/MessageElement.hpp` (bit 54),
-`src/messages/MessageBuilder.cpp` (Twitch and picker preview),
-`src/widgets/helper/PinnedMessageBanner.cpp`, the General
-settings page, WindowManager, Application and its EmptyApplication mock.
-Keep the independent provider under `src/providers/cyextv/` registered
-in CMake.
+The badge setting keeps its old key so that existing choices survive.
+Preferred platform decides whose name paint and avatar to show when a user
+has one on both 7TV and cyex.tv. Emotes follow satorino > Emote priority,
+where cyex.tv comes after 7TV by default. In an order that was saved before,
+it comes last.
+
+User IDs are only sent to api.cyex.tv for what is turned on. Lookups are
+collected, limited in size and slowed down after a 429 or 5xx response.
+Channels and the last 200 chatters follow the event stream for live
+changes. cyex.tv paints have no
+page to open and can't be hidden one by one, so the user card doesn't offer
+that for them.
 
 ## Stage G batch 24
 
