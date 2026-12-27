@@ -85,8 +85,7 @@ QRectF alignCyexSamples(const QRectF &target, const QPixmap &pixmap,
 
 void drawPixmapWithOptionalSmoothing(
     QPainter &painter, const QRectF &target, const QPixmap &pixmap,
-    chatterino::FlagsEnum<chatterino::MessageElementFlag> flags,
-    const QRectF &source = {})
+    chatterino::FlagsEnum<chatterino::MessageElementFlag> flags)
 {
     const bool smooth =
         flags.hasAny(chatterino::MessageElementFlag::BadgeMoltorino,
@@ -116,7 +115,7 @@ void drawPixmapWithOptionalSmoothing(
         }
         rect = aligned;
     }
-    painter.drawPixmap(rect, pixmap, source);
+    painter.drawPixmap(rect, pixmap, QRectF());
     if (restoreAntialiasing)
     {
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -827,14 +826,8 @@ void ImageLayoutElement::paint(QPainter &painter,
     if (pixmap && !this->image_->animated())
     {
         drawPixmapWithOptionalSmoothing(painter, QRectF(this->getRect()),
-                                        *pixmap, this->getFlags(),
-                                        this->sourceRect(*pixmap));
+                                        *pixmap, this->getFlags());
     }
-}
-
-QRectF ImageLayoutElement::sourceRect(const QPixmap & /*pixmap*/) const
-{
-    return {};
 }
 
 QRegion ImageLayoutElement::paintAnimated(QPainter &painter, qreal yOffset)
@@ -852,8 +845,7 @@ QRegion ImageLayoutElement::paintAnimated(QPainter &painter, qreal yOffset)
             rect.moveTop(rect.y() + yOffset);
             const auto drawRect = QRectF(rect);
             drawPixmapWithOptionalSmoothing(painter, drawRect, *pixmap,
-                                            this->getFlags(),
-                                            this->sourceRect(*pixmap));
+                                            this->getFlags());
             return QRegion(rect.toAlignedRect()) |
                    QRegion(snapRectToDevicePixels(drawRect, painter)
                                .toAlignedRect());

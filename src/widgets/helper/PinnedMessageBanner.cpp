@@ -50,6 +50,7 @@ constexpr int BASE_HEADER_TEXT_BOTTOM_INSET = 0;
 
 constexpr float BASE_TEXT_SCALE = 0.80f;
 constexpr float BASE_BADGE_SCALE = 0.25f;
+constexpr float MIN_EMOTE_SCALE = 0.01F;  // satorino: avoids dividing by 0
 
 float normalizedBannerScale(float value)
 {
@@ -321,6 +322,17 @@ PinnedMessageBanner::PinnedMessageBanner(Split *split, QWidget *parent)
     this->hide();
 
     getSettings()->pinnedMessageScale.connect(
+        [this](const float &, auto) {
+            if (this->isVisible())
+            {
+                this->updateScaling();
+                this->updateGeometry();
+            }
+        },
+        this->managedConnections_);
+
+    // satorino: updateScaling divides by this.
+    getSettings()->emoteScale.connect(
         [this](const float &, auto) {
             if (this->isVisible())
             {
@@ -817,10 +829,14 @@ void PinnedMessageBanner::updateScaling()
         this->messageView_->setOverrideBadgeScale(badgeScale);
     }
 
-    // satorino: emotes are the same size as in chat, whatever the text scale.
-    if (!sameOptionalFloat(this->messageView_->getOverrideEmoteScale(), s))
+    // satorino: emotes keep their default size, whatever the text scale. The
+    // layout multiplies this by the emote size setting, so divide it out.
+    const float emoteScale =
+        s / std::max(MIN_EMOTE_SCALE, getSettings()->emoteScale.getValue());
+    if (!sameOptionalFloat(this->messageView_->getOverrideEmoteScale(),
+                           emoteScale))
     {
-        this->messageView_->setOverrideEmoteScale(s);
+        this->messageView_->setOverrideEmoteScale(emoteScale);
     }
 
     if (this->messageLayout_ != nullptr)

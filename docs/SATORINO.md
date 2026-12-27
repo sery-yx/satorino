@@ -1195,8 +1195,8 @@ channel's 7TV, BTTV and FFZ emotes, so every place that replaces an emote set
 calls `notifyEmoteSetChanged` and the banner rebuilds its message. Keep those
 calls when syncing `TwitchChannel.cpp` and the three provider files.
 
-Pinned emotes are the same size as in chat, independent of Pinned message
-scale, which only affects text and badges. `emoteImageScale` picks an image
+Pinned emotes always have the default emote size. They ignore the emote size
+setting and Pinned message scale, which only affects text and badges. `emoteImageScale` picks an image
 sharp enough for that size, and the banner updates its height as images load.
 
 ## Usercard shape
@@ -1286,12 +1286,6 @@ before the Satorino badges (`satorinoBadgeIndex`), so messages in chat update
 when someone changes their badge. Filters see `moddex:<slug>` in the external
 badges if it was known when the message arrived. It uses bit 55 of
 `MessageElementFlag`.
-
-The images have a faint border that disappears in chat, 2 of 72 pixels on most
-badges and 7 on `verified`, `translator` and `booster`, so the artwork looked
-smaller than other badges. `ModdexBadgeElement` measures it once per image and
-draws the part inside over the full 18x18 slot. The slot and row height stay
-the same.
 
 ## Stage G batch 24
 
