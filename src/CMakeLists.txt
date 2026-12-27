@@ -1289,6 +1289,8 @@ set(SOURCE_FILES
         providers/cyextv/CyexTvBadges.hpp
         providers/cyextv/CyexTvLookup.cpp
         providers/cyextv/CyexTvLookup.hpp
+        providers/moddex/ModdexBadgeElement.cpp
+        providers/moddex/ModdexBadgeElement.hpp
         providers/moddex/ModdexBadges.cpp
         providers/moddex/ModdexBadges.hpp
         providers/moddex/ModdexRoster.cpp

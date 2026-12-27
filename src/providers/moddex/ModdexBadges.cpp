@@ -10,6 +10,7 @@
 #include "common/QLogging.hpp"
 #include "messages/Image.hpp"
 #include "messages/MessageElement.hpp"
+#include "providers/moddex/ModdexBadgeElement.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
 
@@ -297,8 +298,7 @@ void ModdexBadges::applyRoster(moddex::Roster roster)
         badges.emplace(slug, old != this->badges_.end() &&
                                      *old->second->getEmote() == *emote
                                  ? old->second
-                                 : std::make_shared<BadgeElement>(
-                                       emote, MessageElementFlag::BadgeModdex));
+                                 : std::make_shared<ModdexBadgeElement>(emote));
     }
     for (const auto &[userID, slug] : this->changesInFlight_)
     {

@@ -3,8 +3,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "messages/Image.hpp"
+#include "providers/moddex/ModdexBadgeElement.hpp"
 #include "providers/moddex/ModdexRoster.hpp"
 #include "Test.hpp"
+
+#include <QImage>
+#include <QPainter>
 
 using namespace chatterino;
 
@@ -70,6 +74,29 @@ TEST(ModdexBadges, RejectsBrokenRostersAndForeignImages)
     ASSERT_TRUE(empty);
     EXPECT_TRUE(empty->badges.empty());
     EXPECT_TRUE(empty->users.empty());
+}
+
+TEST(ModdexBadges, FindsTheArtworkInsideTheBorder)
+{
+    QImage image(36, 36, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    EXPECT_EQ(moddex::artworkRect(image), QRectF(0, 0, 36, 36));
+
+    {
+        QPainter painter(&image);
+        painter.fillRect(0, 0, 36, 36, QColor(0, 120, 255, 100));
+        painter.fillRect(4, 4, 28, 28, QColor(0, 120, 255));
+    }
+    EXPECT_EQ(moddex::artworkRect(image), QRectF(4, 4, 28, 28));
+
+    // something off center can't move or stretch the badge
+    image.setPixelColor(10, 1, Qt::white);
+    EXPECT_EQ(moddex::artworkRect(image), QRectF(1, 1, 34, 34));
+
+    // small artwork isn't blown up
+    image.fill(Qt::transparent);
+    image.setPixelColor(18, 18, Qt::white);
+    EXPECT_EQ(moddex::artworkRect(image), QRectF(4, 4, 28, 28));
 }
 
 TEST(ModdexBadges, ReadsSocketFrames)

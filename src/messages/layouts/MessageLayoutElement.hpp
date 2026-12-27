@@ -22,6 +22,7 @@
 #include <vector>
 
 class QPainter;
+class QPixmap;  // satorino
 
 namespace chatterino {
 class MessageElement;
@@ -120,6 +121,9 @@ protected:
     QRegion paintAnimated(QPainter &painter, qreal yOffset) override;
     int getMouseOverIndex(QPointF abs) const override;
     qreal getXFromIndex(size_t index) override;
+
+    // satorino: the part of the image to draw, everything if it's null.
+    virtual QRectF sourceRect(const QPixmap &pixmap) const;
 
     ImagePtr image_;
 };
