@@ -28,6 +28,12 @@ namespace {
 
 constexpr bool UPDATE_SNAPSHOTS = false;
 
+// satorino: 8x8 pixels, two frames
+const QByteArray ANIMATED_WEBP = QByteArray::fromBase64(
+    "UklGRoQAAABXRUJQVlA4WAoAAAACAAAABwAABwAAQU5JTQYAAAAAAAAAAABBTk1GKAAA"
+    "AAAAAAAAAAcAAAcAAH0AAAJWUDhMDwAAAC8HwAEABxD9j/4HIqL/AQBBTk1GKAAAAAAA"
+    "AAAAAAcAAAcAAOEAAABWUDhMDwAAAC8HwAEABxDR//4HIqL/AQA=");
+
 }  // namespace
 
 namespace chatterino::imageuploader::detail {
@@ -411,6 +417,40 @@ TEST(ImageUploader, GetImagesFromFiles)
     ASSERT_EQ(images->front().mimeType, "text/plain");
     ASSERT_EQ(images->front().filePath, txt);
     ASSERT_EQ(images->front().data, "forsen");
+}
+
+// satorino: converting it to png would only keep the first frame
+TEST(ImageUploader, KeepsAnimatedWebpFiles)
+{
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const auto path = dir.filePath("a.webp");
+    QFile file(path);
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    ASSERT_EQ(file.write(ANIMATED_WEBP), ANIMATED_WEBP.size());
+    file.close();
+
+    QMimeData source;
+    source.setUrls({QUrl::fromLocalFile(path)});
+    auto images = ImageUploader::getImages(&source);
+    ASSERT_TRUE(images.has_value()) << images.error();
+    ASSERT_EQ(images->size(), 1);
+    ASSERT_EQ(images->front().format, "webp");
+    ASSERT_EQ(images->front().mimeType, "image/webp");
+    ASSERT_EQ(images->front().data, ANIMATED_WEBP);
+}
+
+TEST(ImageUploader, PrefersAnimatedFormatsOverStillPreviews)
+{
+    QMimeData source;
+    source.setData("image/png", "still preview");
+    source.setData("image/webp", ANIMATED_WEBP);
+    auto images = ImageUploader::getImages(&source);
+    ASSERT_TRUE(images.has_value()) << images.error();
+    ASSERT_EQ(images->size(), 1);
+    ASSERT_EQ(images->front().format, "webp");
+    ASSERT_EQ(images->front().mimeType, "image/webp");
+    ASSERT_EQ(images->front().data, ANIMATED_WEBP);
 }
 
 // verify that all snapshots are included

@@ -1268,6 +1268,25 @@ settings page, WindowManager, Application and its EmptyApplication mock.
 Keep the independent provider under `src/providers/cyextv/` registered
 in CMake.
 
+## Moddex badges
+
+**General > Advanced > Visible badges > Moddex** (`/satorino/badges/moddex`, on
+by default) shows chat badges from moddex.tv on Twitch messages. The API is at
+https://api.moddex.tv/docs#ws-chat-badges.
+
+`ModdexBadges` loads the list of everyone who wears a badge from
+`/v1/chat-badges` at startup and again after every (re)connect to
+`wss://ws.moddex.tv/`, which only sends changes. Changes that arrive while the
+list is loading are applied on top of it. A change drops the list's ETag, since
+the tag belongs to a list without it. A slug that isn't in the list loads it
+again. No chatter's ID is ever sent to Moddex.
+
+The badge isn't a message element. `MessageLayout` keeps it and adds it right
+before the Satorino badges (`satorinoBadgeIndex`), so messages in chat update
+when someone changes their badge. Filters see `moddex:<slug>` in the external
+badges if it was known when the message arrived. It uses bit 55 of
+`MessageElementFlag`.
+
 ## Stage G batch 24
 
 Satorino's public badge feed supplies one active badge per Twitch ID.

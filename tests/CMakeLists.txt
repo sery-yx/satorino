@@ -111,6 +111,7 @@ set(test_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/EmotePopupGroups.cpp # satorino: stable popup subsection grouping
     ${CMAKE_CURRENT_LIST_DIR}/src/CyexTvRendering.cpp
     ${CMAKE_CURRENT_LIST_DIR}/src/CyexTvBadges.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/src/ModdexBadges.cpp # satorino: badge list and live changes
     ${CMAKE_CURRENT_LIST_DIR}/src/SeventvLoad.cpp # satorino: 7TV startup
     ${CMAKE_CURRENT_LIST_DIR}/src/SatorinoReload.cpp # satorino: manual reload results
     ${CMAKE_CURRENT_LIST_DIR}/src/SatorinoBadges.cpp # satorino: public supporter badge feed

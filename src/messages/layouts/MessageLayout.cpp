@@ -15,6 +15,7 @@
 #include "messages/MessageElement.hpp"
 #include "messages/Selection.hpp"
 #include "providers/cyextv/CyexTvLookup.hpp"
+#include "providers/moddex/ModdexBadges.hpp"
 #include "providers/satorino/SatorinoBadges.hpp"
 #include "providers/seventv/SeventvBadges.hpp"
 #include "singletons/Resources.hpp"
@@ -218,6 +219,11 @@ bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
     {
         layoutRequired |= this->updateSatorinoBadges();
     }
+    if (this->message_->satorinoBadgeIndex >= 0 &&
+        ctx.flags.has(MessageElementFlag::BadgeModdex))
+    {
+        layoutRequired |= this->updateModdexBadge();
+    }
     layoutRequired |= this->pendingBadge_ && this->pendingBadge_->resolved;
     layoutRequired |= this->flags.has(MessageLayoutFlag::RequiresLayout);
     this->flags.unset(MessageLayoutFlag::RequiresLayout);
@@ -303,6 +309,25 @@ bool MessageLayout::updateSatorinoBadges()
     }
     this->container_.reset();
     this->satorinoBadges_ = std::move(replacement);
+    return true;
+}
+
+// satorino: like updateSatorinoBadges, but everybody has at most one.
+bool MessageLayout::updateModdexBadge()
+{
+    const auto *provider = getApp()->getModdexBadges();
+    if (!provider || this->moddexRevision_ == provider->revision())
+    {
+        return false;
+    }
+    this->moddexRevision_ = provider->revision();
+    auto badge = provider->badgeFor(this->message_->userID);
+    if (badge == this->moddexBadge_)
+    {
+        return false;
+    }
+    this->container_.reset();  // it refers to the old badge
+    this->moddexBadge_ = std::move(badge);
     return true;
 }
 
@@ -416,6 +441,10 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
         if (insertBadge && this->lateSevenTV_)
         {
             this->lateSevenTV_->addToContainer(container, ctx);
+        }
+        if (insertSatorino && this->moddexBadge_)
+        {
+            this->moddexBadge_->addToContainer(container, ctx);
         }
         if (this->satorinoBadges_)
         {

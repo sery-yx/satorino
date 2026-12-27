@@ -91,6 +91,7 @@ void drawPixmapWithOptionalSmoothing(
         flags.hasAny(chatterino::MessageElementFlag::BadgeMoltorino,
                      chatterino::MessageElementFlag::BadgeJilChat,
                      chatterino::MessageElementFlag::BadgeCyexTv,
+                     chatterino::MessageElementFlag::BadgeModdex,
                      chatterino::MessageElementFlag::TwitchGif);
     const bool wasSmooth =
         painter.testRenderHint(QPainter::SmoothPixmapTransform);

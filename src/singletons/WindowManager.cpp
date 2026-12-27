@@ -205,6 +205,7 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->updateWordTypeMaskListener.add(settings.showBadgesHomiesCustom);
     this->updateWordTypeMaskListener.add(settings.showBadgesMoltorino);
     this->updateWordTypeMaskListener.add(settings.showBadgesCyexTv);
+    this->updateWordTypeMaskListener.add(settings.showBadgesModdex);
     this->updateWordTypeMaskListener.add(settings.showBadgesSatorino);
     this->updateWordTypeMaskListener.add(settings.showBadgesFolhinha);
     this->updateWordTypeMaskListener.add(settings.showBadgesFfzAp);
@@ -387,6 +388,7 @@ void WindowManager::updateWordTypeMask()
                   : MEF::None);
     flags.set(settings->showBadgesMoltorino ? MEF::BadgeMoltorino : MEF::None);
     flags.set(MEF::BadgeCyexTv, settings->showBadgesCyexTv);
+    flags.set(MEF::BadgeModdex, settings->showBadgesModdex);
     flags.set(MEF::BadgeSatorino, settings->showBadgesSatorino);
     flags.set(settings->showBadgesFolhinha ? MEF::BadgeFolhinha : MEF::None);
     flags.set(settings->showBadgesFfzAp ? MEF::BadgeFfzAp : MEF::None);

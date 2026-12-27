@@ -402,6 +402,7 @@ private:
     void appendLimerinoBadges(const QString &userID);
     void appendMoltorinoBadges(const QString &userID);
     void appendCyexTvBadge(const QString &userID);  // satorino
+    void appendModdexBadge(const QString &userID);  // satorino
     void appendSatorinoBadge(const QString &userID);
 
     [[nodiscard]] static bool isIgnored(const QString &originalMessage,

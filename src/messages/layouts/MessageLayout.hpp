@@ -21,6 +21,7 @@ namespace chatterino {
 
 struct Message;
 class MessageElement;  // satorino: layout-owned local flag prefix
+class BadgeElement;    // satorino: Moddex badge
 using MessagePtr = std::shared_ptr<const Message>;
 
 struct Selection;
@@ -106,6 +107,7 @@ private:
     bool layoutImpl(const MessageLayoutContext &ctx,
                     bool shouldInvalidateBuffer, bool retainContainer);
     bool updateSatorinoBadges();
+    bool updateModdexBadge();  // satorino
     void actuallyLayout(const MessageLayoutContext &ctx);
     void updateBuffer(QPixmap *buffer, const MessagePaintContext &ctx);
 
@@ -119,6 +121,9 @@ private:
     using LiveBadges = std::vector<std::unique_ptr<MessageElement>>;
     std::unique_ptr<LiveBadges> satorinoBadges_;
     unsigned satorinoRevision_ = 0;
+    // satorino: shared with the provider, the container refers to it.
+    std::shared_ptr<BadgeElement> moddexBadge_;
+    unsigned moddexRevision_ = 0;
     std::unique_ptr<MessageLayoutContainer> container_;
     // satorino: layout owns the late element just like the local prefix.
     unsigned sevenTVRevision_ = 0;

@@ -51,6 +51,7 @@
 #include "providers/homies/HomiesBadges.hpp"
 #include "providers/jilchat/JilChatBadges.hpp"
 #include "providers/limerino/LimerinoBadges.hpp"
+#include "providers/moddex/ModdexBadges.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/potat/PotatCommands.hpp"
 #include "providers/repetitions/RepeatedMessageDetector.hpp"
@@ -229,6 +230,7 @@ Application::Application(Settings &_settings, const Paths &paths,
     , badgeHQBadges(new BadgeHQBadges)
     , moltorinoSupporterBadges(new MoltorinoSupporterBadges)
     , cyexTvBadges(new CyexTvBadges)
+    , moddexBadges(new ModdexBadges)
     , satorinoBadges(new SatorinoBadges)
     , repeatedMessageDetector(new RepeatedMessageDetector)
     , autoModReview(new automod::AutoModReviewController)
@@ -310,6 +312,7 @@ void Application::initialize(Settings &settings, const Paths &paths)
     this->badgeHQBadges->initialize();
     this->moltorinoSupporterBadges->initialize();
     this->cyexTvBadges->initialize();  // satorino
+    this->moddexBadges->initialize();  // satorino
     this->satorinoBadges->initialize();
 
     this->bttvEmotes->loadEmotes();
@@ -639,6 +642,11 @@ MoltorinoSupporterBadges *Application::getMoltorinoSupporterBadges()
 CyexTvBadges *Application::getCyexTvBadges()
 {
     return this->cyexTvBadges.get();
+}
+
+ModdexBadges *Application::getModdexBadges()
+{
+    return this->moddexBadges.get();
 }
 
 SatorinoBadges *Application::getSatorinoBadges()

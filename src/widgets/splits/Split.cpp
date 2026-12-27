@@ -18,6 +18,7 @@
 #include "player/StreamPlayer.hpp"
 #include "providers/kick/KickAccount.hpp"
 #include "providers/kick/KickChannel.hpp"
+#include "providers/moddex/ModdexBadges.hpp"      // satorino
 #include "providers/satorino/SatorinoBadges.hpp"  // satorino
 #include "providers/twitch/ChannelManagement.hpp"
 #include "providers/twitch/SatorinoPinnedEmotes.hpp"
@@ -598,6 +599,10 @@ void Split::addShortcuts()
                      this->getChannel());
                  // satorino: The full reload also refreshes the site badges.
                  if (auto *badges = getApp()->getSatorinoBadges())
+                 {
+                     badges->refresh();
+                 }
+                 if (auto *badges = getApp()->getModdexBadges())
                  {
                      badges->refresh();
                  }

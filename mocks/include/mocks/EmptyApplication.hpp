@@ -242,6 +242,11 @@ public:
         return nullptr;
     }
 
+    ModdexBadges *getModdexBadges() override
+    {
+        return nullptr;
+    }
+
     SatorinoBadges *getSatorinoBadges() override
     {
         return nullptr;

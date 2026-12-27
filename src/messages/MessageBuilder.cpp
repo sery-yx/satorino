@@ -41,6 +41,7 @@
 #include "providers/jilchat/JilChatBadges.hpp"
 #include "providers/limerino/LimerinoBadges.hpp"
 #include "providers/links/LinkResolver.hpp"
+#include "providers/moddex/ModdexBadges.hpp"
 #include "providers/moltorino/MoltorinoSupporterBadges.hpp"
 #include "providers/repetitions/RepeatedMessageDetector.hpp"
 #include "providers/satorino/SatorinoBadges.hpp"
@@ -2332,6 +2333,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         builder.appendHomiesBadges(userID);
         builder.appendFolhinhaBadges(userID);
         builder.appendCyexTvBadge(userID);  // satorino
+        builder.appendModdexBadge(userID);  // satorino
         builder.appendSatorinoBadge(userID);
 
         builder.appendUsername(tags, args);
@@ -4119,6 +4121,23 @@ void MessageBuilder::appendCyexTvBadge(const QString &userID)
     }
 }
 
+void MessageBuilder::appendModdexBadge(const QString &userID)
+{
+    if (!getSettings()->showBadgesModdex || userID.isEmpty())
+    {
+        return;
+    }
+    // MessageLayout adds the badge itself in front of the Satorino badges, so
+    // it can change later. This is only for filters.
+    if (const auto *provider = getApp()->getModdexBadges())
+    {
+        if (const auto name = provider->filterName(userID); !name.isEmpty())
+        {
+            this->message().externalBadges.emplace_back(name);
+        }
+    }
+}
+
 void MessageBuilder::appendSatorinoBadge(const QString &userID)
 {
     if (userID.isEmpty())
@@ -4416,6 +4435,7 @@ MessagePtr MessageBuilder::makeSelfBadgePreviewMessage(
     builder.appendHomiesBadges(userId);
     builder.appendFolhinhaBadges(userId);
     builder.appendCyexTvBadge(userId);  // satorino
+    builder.appendModdexBadge(userId);  // satorino
     builder.appendSatorinoBadge(userId);
 
     MessageParseArgs args;

@@ -48,18 +48,12 @@ struct SupportedFormat {
     QStringView format;
 };
 
+// satorino: the formats that can be animated go first. The clipboard can hold
+// a still png next to the original.
 const std::array SUPPORTED_FORMATS{
     SupportedFormat{
         .mime = u"image/apng",
         .format = u"apng",
-    },
-    SupportedFormat{
-        .mime = u"image/png",
-        .format = u"png",
-    },
-    SupportedFormat{
-        .mime = u"image/jpeg",
-        .format = u"jpeg",
     },
     SupportedFormat{
         .mime = u"image/gif",
@@ -68,6 +62,14 @@ const std::array SUPPORTED_FORMATS{
     SupportedFormat{
         .mime = u"image/webp",
         .format = u"webp",
+    },
+    SupportedFormat{
+        .mime = u"image/png",
+        .format = u"png",
+    },
+    SupportedFormat{
+        .mime = u"image/jpeg",
+        .format = u"jpeg",
     },
 };
 
