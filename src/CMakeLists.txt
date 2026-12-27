@@ -1227,6 +1227,10 @@ set(SOURCE_FILES
         controllers/highlights/ChannelHighlights.hpp
         controllers/highlights/ChannelHighlightModel.cpp
         controllers/highlights/ChannelHighlightModel.hpp
+        controllers/badges/HiddenBadges.cpp
+        controllers/badges/HiddenBadges.hpp
+        widgets/dialogs/HiddenBadgesDialog.cpp
+        widgets/dialogs/HiddenBadgesDialog.hpp
         controllers/highlights/MentionTabData.cpp
         controllers/highlights/MentionTabData.hpp
         controllers/highlights/MentionTabs.cpp

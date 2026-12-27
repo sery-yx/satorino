@@ -279,6 +279,10 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
         settings.streamerModeHideRestrictedUsers);
     this->forceLayoutChannelViewsListener.add(
         settings.streamerModeHideJoinsParts);  // satorino
+    // satorino: badges hidden for single users
+    this->forceLayoutChannelViewsListener.add(settings.satorinoHiddenBadges);
+    this->forceLayoutChannelViewsListener.add(
+        settings.satorinoHiddenBadgesEnabled);
     this->forceLayoutChannelViewsListener.add(this->themes.updated);
     this->forceLayoutChannelViewsListener.add(fonts.fontChanged);
 

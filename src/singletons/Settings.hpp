@@ -1488,6 +1488,11 @@ public:
                                             true};
     QStringSetting satorinoMentionTabs = {"/satorino/mentions/tabs", ""};
 
+    // satorino: badges hidden for single users, see HiddenBadges.hpp
+    BoolSetting satorinoHiddenBadgesEnabled = {
+        "/satorino/hiddenBadges/enabled", true};
+    QStringSetting satorinoHiddenBadges = {"/satorino/hiddenBadges/users", ""};
+
     // satorino: popups with a pin button start pinned.
     BoolSetting satorinoAutoPinWindows = {"/satorino/windows/autoPin", false};
 

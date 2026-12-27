@@ -9,6 +9,7 @@
 #include "Application.hpp"  // satorino: GUI status snapshot
 #include "singletons/WindowManager.hpp"
 #include "util/SeventvCdn.hpp"
+#include "widgets/dialogs/HiddenBadgesDialog.hpp"
 #include "widgets/dialogs/MentionTabsDialog.hpp"
 #include "widgets/settingspages/GeneralPageView.hpp"
 #include "widgets/settingspages/SettingWidget.hpp"
@@ -245,6 +246,20 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Choose how Twitch community gift batches appear in chat.")
         ->addKeywords({"Twitch", "gifted subs", "compress", "recipients"})
         ->addTo(layout);
+    layout.addTitle("Badges of single users");
+    layout.addDescription(
+        "Hide badges on certain people and keep them on everybody else.");
+    SettingWidget::checkbox("Hide badges of the users in my list",
+                            getSettings()->satorinoHiddenBadgesEnabled)
+        ->setTooltip("When off, everybody's badges show again. Your list "
+                     "stays saved.")
+        ->addKeywords({"badge", "hide", "remove", "user", "username"})
+        ->addTo(layout);
+    layout.addButton("Choose users and badges...", [this] {
+        auto *dialog = new HiddenBadgesDialog(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->show();
+    });
     layout.addTitle("Mentions tabs");
     layout.addDescription(
         "Collect badge, phrase, user, filter and other highlights in their own "

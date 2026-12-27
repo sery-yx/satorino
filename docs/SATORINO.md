@@ -1738,6 +1738,17 @@ without a pin button are unchanged.
 
 Opens `https://vanity.chat/user/<login>` instead of the old site.
 
+## Badges of single users
+
+Settings -> satorino -> Badges of single users hides chosen badge types on
+certain people. `MessageLayout::layoutImpl` removes the hidden types from the
+view's flags with `satorino::visibleBadgeFlags`, so messages keep their badges
+for filters and highlights. People are matched by login name, and by display
+name on YouTube.
+
+A new `MessageElementFlag::Badge...` also needs an entry in
+`satorino::badgeTypes()`; `HiddenBadges.ListsEveryBadgeTypeOnce` checks it.
+
 ## Custom mentions tabs
 
 Settings -> satorino -> Mentions tabs (or the channel picker, under Mentions)

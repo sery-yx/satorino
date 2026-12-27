@@ -5,6 +5,7 @@
 #include "messages/layouts/MessageLayout.hpp"
 
 #include "Application.hpp"
+#include "controllers/badges/HiddenBadges.hpp"  // satorino
 #include "controllers/flags/SatorinoSuspiciousUsers.hpp"  // satorino: native message presentation
 #include "controllers/flags/SatorinoFlags.hpp"  // satorino: per-channel local presentation
 #include "controllers/highlights/types/AutomodCaughtHighlight.hpp"
@@ -151,10 +152,14 @@ bool MessageLayout::layoutForMeasurement(const MessageLayoutContext &ctx)
     return this->layoutImpl(ctx, false, false);
 }
 
-bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
+bool MessageLayout::layoutImpl(const MessageLayoutContext &viewCtx,
                                bool shouldInvalidateBuffer,
                                bool retainContainer)
 {
+    // satorino: leave out the badges hidden for this author.
+    auto ctx = viewCtx;
+    ctx.flags = satorino::visibleBadgeFlags(ctx.flags, *this->message_);
+
     const bool hadContainer = this->container_ != nullptr;
     // the elements were freed by deleteCache(), they have to be recreated
     bool layoutRequired = retainContainer && !hadContainer;

@@ -97,6 +97,7 @@ set(test_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/SatorinoWrapRow.cpp # satorino: usercard button row wrapping
     ${CMAKE_CURRENT_LIST_DIR}/src/BadgeFarm.cpp # satorino: badge farmer list, progress and playlists
     ${CMAKE_CURRENT_LIST_DIR}/src/RedeemAuto.cpp # satorino: auto redeem timing, limits and errors
+    ${CMAKE_CURRENT_LIST_DIR}/src/HiddenBadges.cpp # satorino: badges hidden for single users
     ${CMAKE_CURRENT_LIST_DIR}/src/MentionTabs.cpp # satorino: custom mentions tab routing and storage
     ${CMAKE_CURRENT_LIST_DIR}/src/RedeemVisibility.cpp # satorino: filter defaults/toggles and pin enablement
     ${CMAKE_CURRENT_LIST_DIR}/src/SatorinoLive.cpp # satorino: live transitions, games, webhook privacy
