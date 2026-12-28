@@ -28,15 +28,9 @@ class StreamPipeline final : public QObject
     Q_OBJECT
 
 public:
-    /// satorino: What's different for blocking ads
-    struct Options {
-        /// This is the recording of the live stream, see findRecording
-        bool recording = false;
-        bool muteAds = false;
-    };
-
+    /// @param hideAds satorino: Mute ads, see #isHiddenAd
     StreamPipeline(HlsVariant variant, std::shared_ptr<FrameSink> frames,
-                   Options options, QObject *parent = nullptr);
+                   bool hideAds, QObject *parent = nullptr);
     ~StreamPipeline() override;
     StreamPipeline(const StreamPipeline &) = delete;
     StreamPipeline(StreamPipeline &&) = delete;
@@ -53,7 +47,6 @@ public:
     /// it's normal that there's nothing to play for a moment.
     bool isTooSlow() const;
     bool isAd() const;
-    bool isRecording() const;
     /// satorino: It's playing an ad that shouldn't be shown
     bool isHiddenAd() const;
 
@@ -65,8 +58,6 @@ Q_SIGNALS:
     void ready();
     /// #isStalled or #isAd changed
     void changed();
-    /// satorino: Ads were found, they're played after what's loaded
-    void adsFound();
     /// Playing takes so far behind live that it's better to start again
     void tooFarBehind();
     /// The broadcaster stopped the stream and everything was played
@@ -91,11 +82,10 @@ private:
     void check();
     void setStalled(bool stalled);
     void fail(const QString &reason);
-
     void applyVolume(const Part &part) const;
 
     HlsVariant variant_;
-    Options options_;
+    bool hideAds_;
     std::shared_ptr<FrameSink> frames_;
     HlsSource source_;
     /// The first one is being played, the others come after it

@@ -97,7 +97,7 @@ QUrlQuery makeTwitchQuery()
     return query;
 }
 
-/// satorino: Loads it through the user's proxy if there's one that works
+/// satorino: Loads it through the chosen proxy if it works
 void loadTwitchStream(const QString &login, const QUrl &url, QObject *caller,
                       const Callback &callback)
 {
@@ -134,8 +134,7 @@ void loadTwitchStream(const QString &login, const QUrl &url, QObject *caller,
         parseError, true);
 }
 
-/// @param path What to load, without the extension
-QUrl makeTwitchUrl(const QString &path, const QString &token,
+QUrl makeTwitchUrl(const QString &login, const QString &token,
                    const QString &signature)
 {
     // the token is JSON, so it can contain characters like '+'
@@ -147,7 +146,8 @@ QUrl makeTwitchUrl(const QString &path, const QString &token,
     query.addQueryItem(u"sig"_s, encode(signature));
     query.addQueryItem(u"token"_s, encode(token));
 
-    QUrl url(u"https://usher.ttvnw.net/"_s + path + u".m3u8"_s);
+    QUrl url(u"https://usher.ttvnw.net/api/v2/channel/hls/"_s + login +
+             u".m3u8"_s);
     url.setQuery(query);
     return url;
 }
@@ -170,10 +170,9 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 callback(makeUnexpected(missingError()));
                 return;
             }
-            loadTwitchStream(login,
-                             makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
-                                           access->value, access->signature),
-                             guard.data(), callback);
+            loadTwitchStream(
+                login, makeTwitchUrl(login, access->value, access->signature),
+                guard.data(), callback);
         },
         [login, oauthToken, guard, callback](const QString &error) {
             if (guard.isNull())
@@ -189,40 +188,6 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 return;
             }
             callback(makeUnexpected(otherError(error)));
-        });
-}
-
-void findTwitchRecording(const QString &login, const QString &oauthToken,
-                         QObject *caller, const Callback &callback)
-{
-    const QPointer<QObject> guard(caller);
-
-    TwitchGql::getLiveRecordingAccess(
-        login, oauthToken,
-        [guard, callback](const std::optional<GqlRecordingAccess> &access) {
-            if (guard.isNull())
-            {
-                return;
-            }
-            if (!access)
-            {
-                callback(makeUnexpected(
-                    otherError(u"This stream isn't being recorded"_s)));
-                return;
-            }
-            loadVariants(
-                makeTwitchUrl(u"vod/v2/"_s + access->videoID,
-                              access->token.value, access->token.signature),
-                guard.data(), callback, [](const NetworkResult &result) {
-                    return otherError(u"Can't load the recording (%1)"_s.arg(
-                        result.formatError()));
-                });
-        },
-        [guard, callback](const QString &error) {
-            if (!guard.isNull())
-            {
-                callback(makeUnexpected(otherError(error)));
-            }
         });
 }
 
@@ -279,34 +244,6 @@ void findStream(const PlayerChannel &channel, QObject *caller,
             findKickStream(channel.getName(), caller, callback);
             break;
     }
-}
-
-void findRecording(const PlayerChannel &channel, QObject *caller,
-                   std::function<void(StreamResult)> callback)
-{
-    if (channel.platform() != PlayerChannel::Platform::Twitch)
-    {
-        callback(makeUnexpected(otherError(u"Only for Twitch"_s)));
-        return;
-    }
-
-    // Most recordings are public. The login is only needed for the ones that
-    // are for subscribers.
-    const auto login = channel.getName();
-    findTwitchRecording(
-        login, {}, caller, [login, caller, callback](StreamResult result) {
-            const auto token = MoltorinoAuth::resolveCurrentUserToken().token;
-            if (result || token.isEmpty())
-            {
-                callback(std::move(result));
-                return;
-            }
-            qCDebug(chatterinoPlayer)
-                << "Can't watch the recording without a login:"
-                << result.error().message;
-            // the caller still exists if this is called
-            findTwitchRecording(login, token, caller, callback);
-        });
 }
 
 StreamError parseTwitchStreamError(int status, const QByteArray &body)

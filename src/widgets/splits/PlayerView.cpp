@@ -216,11 +216,7 @@ public:
         this->volumeBar_->update();
 
         QString status;
-        if (player.isBlockingAd())
-        {
-            status = u"Ad blocked"_s;
-        }
-        else if (player.isAd())
+        if (player.isAd())
         {
             status = u"Ad"_s;
         }

@@ -45,15 +45,6 @@ using StreamResult = Expected<std::vector<HlsVariant>, StreamError>;
 void findStream(const PlayerChannel &channel, QObject *caller,
                 std::function<void(StreamResult)> callback);
 
-/// satorino: Finds the recording of a Twitch stream while it's still live.
-///
-/// It's a few seconds behind and never has ads, but not every channel saves its
-/// streams. The qualities have the same names as the ones of the live stream.
-///
-/// @param caller The callback isn't called if this is destroyed
-void findRecording(const PlayerChannel &channel, QObject *caller,
-                   std::function<void(StreamResult)> callback);
-
 /// Turns Twitch's error response into something to show to the user
 StreamError parseTwitchStreamError(int status, const QByteArray &body);
 

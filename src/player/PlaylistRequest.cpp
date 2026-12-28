@@ -17,6 +17,7 @@
 #include <QPointer>
 #include <QStringBuilder>
 
+#include <algorithm>
 #include <chrono>
 
 namespace {
@@ -40,7 +41,17 @@ ProxyFailure &lastFailure()
 
 QString proxyAddress()
 {
-    return getSettings()->satorinoPlayerProxy.getValue().trimmed();
+    const auto choice = getSettings()->satorinoPlayerProxyChoice.getValue();
+    if (choice == PLAYER_PROXY_CUSTOM)
+    {
+        return getSettings()->satorinoPlayerProxy.getValue().trimmed();
+    }
+    // one that was removed from the presets shouldn't be used anymore
+    const auto &presets = playerProxyPresets();
+    const bool exists = std::ranges::any_of(presets, [&](const auto &preset) {
+        return preset.address == choice;
+    });
+    return exists ? choice : QString();
 }
 
 /// The app's shared one doesn't support a proxy for only some requests.
@@ -128,21 +139,44 @@ std::optional<QUrl> playerPlaylistServer()
     return parsePlaylistServer(proxyAddress());
 }
 
-bool shouldUsePlayerProxy()
+const std::vector<PlayerProxyPreset> &playerProxyPresets()
 {
-    if (!getSettings()->satorinoPlayerBlockAds)
-    {
-        return false;
-    }
+    // Only add servers that are open to other apps. The ones of TTV LOL PRO
+    // (*.cdn-perfprod.com) aren't, their owners want to be asked first:
+    // https://wiki.cdn-perfprod.com/must-read/faq
+    static const std::vector<PlayerProxyPreset> presets{
+        {u"Albania (twitch.nadeko.net)"_s, u"https://twitch.nadeko.net"_s},
+        {u"Albania 2 (twitch-al.nadeko.net)"_s,
+         u"https://twitch-al.nadeko.net"_s},
+        {u"Kazakhstan (as.luminous.dev)"_s, u"https://as.luminous.dev"_s},
+    };
+    return presets;
+}
+
+PlayerProxyStatus playerProxyStatus()
+{
     const auto address = proxyAddress();
+    if (!getSettings()->satorinoPlayerBlockAds || address.isEmpty())
+    {
+        return PlayerProxyStatus::None;
+    }
     if (!parsePlayerProxy(address) && !parsePlaylistServer(address))
     {
-        return false;
+        return PlayerProxyStatus::Invalid;
     }
 
     const auto &failure = lastFailure();
-    return !failure.since.isValid() || failure.address != address ||
-           std::chrono::milliseconds(failure.since.elapsed()) >= PROXY_RETRY;
+    if (failure.since.isValid() && failure.address == address &&
+        std::chrono::milliseconds(failure.since.elapsed()) < PROXY_RETRY)
+    {
+        return PlayerProxyStatus::Failed;
+    }
+    return PlayerProxyStatus::Ok;
+}
+
+bool shouldUsePlayerProxy()
+{
+    return playerProxyStatus() == PlayerProxyStatus::Ok;
 }
 
 void playerProxyFailed()

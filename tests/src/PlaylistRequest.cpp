@@ -49,6 +49,19 @@ TEST(PlaylistRequest, PlaylistServer)
     EXPECT_FALSE(parsePlaylistServer(u"https://"_s).has_value());
 }
 
+TEST(PlaylistRequest, Presets)
+{
+    ASSERT_FALSE(playerProxyPresets().empty());
+    for (const auto &preset : playerProxyPresets())
+    {
+        EXPECT_FALSE(preset.name.isEmpty());
+        EXPECT_NE(preset.address, PLAYER_PROXY_CUSTOM);
+        EXPECT_TRUE(parsePlaylistServer(preset.address).has_value() ||
+                    parsePlayerProxy(preset.address).has_value())
+            << preset.address.toStdString();
+    }
+}
+
 TEST(PlaylistRequest, ParseInvalidProxy)
 {
     EXPECT_FALSE(parsePlayerProxy(u""_s).has_value());

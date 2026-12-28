@@ -1490,8 +1490,9 @@ public:
 
     // satorino: only affects streams in player splits
     BoolSetting satorinoPlayerBlockAds = {"/satorino/player/blockAds", false};
-    BoolSetting satorinoPlayerAdRecording = {"/satorino/player/adRecording",
-                                             true};
+    /// Address of a preset, "custom" or empty, see PlaylistRequest.hpp
+    QStringSetting satorinoPlayerProxyChoice = {"/satorino/player/proxyChoice",
+                                                ""};
     QStringSetting satorinoPlayerProxy = {"/satorino/player/proxy", ""};
 
     // satorino: badges hidden for single users, see HiddenBadges.hpp

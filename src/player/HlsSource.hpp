@@ -27,7 +27,7 @@ class HlsSource final : public QObject
     Q_OBJECT
 
 public:
-    /// @param viaProxy satorino: Load the playlist through the user's proxy
+    /// @param viaProxy satorino: Load the playlist through the proxy
     explicit HlsSource(QUrl playlistUrl, bool viaProxy = false,
                        QObject *parent = nullptr);
 
@@ -39,8 +39,6 @@ Q_SIGNALS:
                        const QByteArray &header, const QByteArray &data);
     /// The guessed duration of a segment that was already loaded was wrong
     void durationCorrected(int64_t sequence, double difference);
-    /// satorino: Ads are about to be loaded
-    void adsFound();
     /// The broadcaster stopped the stream. All segments were loaded.
     void ended();
     /// The stream can't be loaded anymore
@@ -80,8 +78,6 @@ private:
     std::map<int64_t, double> guessedDurations_;
     /// Segments are missing before the next one
     bool gap_ = false;
-    /// satorino: The last segment we've seen was an ad
-    bool inAds_ = false;
 
     QUrl headerUrl_;
     QByteArray header_;

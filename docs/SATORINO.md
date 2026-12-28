@@ -1741,25 +1741,24 @@ Opens `https://vanity.chat/user/<login>` instead of the old site.
 ## Blocking ads in player splits
 
 Settings -> satorino -> Streams in splits, off by default. Twitch puts ads into
-the video. Asking for another player type, device or country doesn't avoid them
-(tested on 2026-12-28), and every new session starts its own countdown.
+the video. "Proxy" loads the playlists of Twitch streams from another country
+(`PlaylistRequest`), but not the access token or the video. Ads that still come
+through are muted by `StreamPipeline` and covered by `PlayerView`, which also
+says if the proxy failed or didn't help.
 
-`StreamPlayer::blockAds` plays the recording of the running stream instead
-(`findRecording`, `archiveVideo` in GQL). It never has ads, but about a third of
-the channels don't save their streams. For those, `StreamPipeline` mutes the ad
-and `PlayerView` covers it. `AdWatcher` keeps loading the live playlist, since
-the ads only pass while it's loaded, and then the player goes back to live.
-"Play the recording during ads" turns this part off, so ads are only covered. The
-cover says why there's no recording. It's loaded without a login first, the login
-is only used if that fails.
+The choices are in `playerProxyPresets()`. An `https://` address is a server with
+the TTV.LOL API (luminous-ttv). It gets the channel name and the IP address, but
+never the user's login. "Your own" also takes HTTP and SOCKS5 proxies. The
+quality label shows "(proxy)" while one is used. If it fails, streams load
+without it for a minute.
 
-"Your own proxy" loads the playlists of Twitch streams through an HTTP or SOCKS5
-proxy (`PlaylistRequest`), but not the access token, the recording or the video.
-An `https://` address is a server with the TTV.LOL API (luminous-ttv) instead. It
-gets the channel name, but never the user's login. The quality label shows
-"(proxy)" while it's used. If the proxy fails, streams load without it for a
-minute. There's no default proxy: all public ones from the
-streamlink-ttvlol list were down or had ads on 2026-12-28.
+Don't add the proxies of TTV LOL PRO (`*.cdn-perfprod.com`) without permission.
+Their FAQ asks app developers to contact them first and bans other uses.
+
+Tested on 2026-12-28 with 110 streams: 48 had ads without a proxy, and 49 to 51
+with each preset, on the same channels. An earlier version played the recording
+of the stream during ads instead, which was removed on request (`4e825a1eb` still
+has it).
 
 ## Badges of single users
 

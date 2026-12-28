@@ -23,7 +23,7 @@ struct HlsVariant {
     int height = 0;
     double frameRate = 0;
     int64_t bandwidth = 0;
-    /// satorino: Load the playlist through the user's proxy
+    /// satorino: Load the playlist through the proxy
     bool viaProxy = false;
 
     bool isAudioOnly() const
@@ -62,18 +62,8 @@ struct HlsMediaPlaylist {
 std::vector<HlsVariant> parseHlsVariants(QStringView text, const QUrl &baseUrl);
 
 /// Parses the segments of a single quality
-///
-/// satorino: The playlist of a recording lists the whole stream, only the last
-/// segments are included from it.
 std::optional<HlsMediaPlaylist> parseHlsMediaPlaylist(QStringView text,
                                                       const QUrl &baseUrl);
-
-/// satorino: How many complete segments to start with. Fewer means less delay,
-/// but also that short hiccups of the connection can be seen.
-constexpr size_t HLS_START_SEGMENTS = 2;
-
-/// satorino: Whether starting this now would begin after the ads
-bool startsWithoutAds(const HlsMediaPlaylist &playlist);
 
 /// Picks the quality to play.
 ///

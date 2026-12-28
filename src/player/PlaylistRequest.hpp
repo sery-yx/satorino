@@ -10,7 +10,9 @@
 #include <QString>
 #include <QUrl>
 
+#include <cstdint>
 #include <optional>
+#include <vector>
 
 class QObject;
 
@@ -28,13 +30,35 @@ std::optional<QUrl> parsePlaylistServer(const QString &address);
 QUrl makePlaylistServerUrl(const QUrl &server, const QString &login,
                            const QString &query);
 
-/// The user's server, if that's what they use as the proxy
+/// A proxy that can be chosen in the settings
+struct PlayerProxyPreset {
+    QString name;
+    QString address;
+};
+const std::vector<PlayerProxyPreset> &playerProxyPresets();
+
+/// The value of the setting for using the user's own address
+inline const QString PLAYER_PROXY_CUSTOM = QStringLiteral("custom");
+
+enum class PlayerProxyStatus : std::uint8_t {
+    /// Not using one
+    None,
+    Ok,
+    /// It isn't used for a while, see #playerProxyFailed
+    Failed,
+    /// The user's own address is wrong
+    Invalid,
+};
+PlayerProxyStatus playerProxyStatus();
+
+/// The chosen server, if the proxy is one
 std::optional<QUrl> playerPlaylistServer();
 
-/// Whether new Twitch streams should be loaded through the user's proxy
+/// Whether new Twitch streams should be loaded through the proxy
 bool shouldUsePlayerProxy();
 
-/// Load streams without the proxy for a while, unless its address is changed.
+/// Load streams without the proxy for a while, unless another one is
+/// chosen.
 void playerProxyFailed();
 
 /// Loads a playlist of a stream. The callbacks are called in the GUI thread.

@@ -21,12 +21,9 @@ constexpr double MIN_BUFFERED_SECONDS = 0.25;
 constexpr double RESUME_BUFFERED_SECONDS = 2.0;
 /// Normally, there are about 4 seconds. This gets more with every hiccup.
 constexpr double MAX_BUFFERED_SECONDS = 14.0;
-/// satorino: A segment of a recording is 10 seconds long, and it starts with two
-constexpr double MAX_BUFFERED_SECONDS_RECORDING = 45.0;
 
 /// If nothing was played for this long (even though it could), it's stuck
 constexpr auto STUCK_TIMEOUT = 8s;
-constexpr auto STUCK_TIMEOUT_RECORDING = 20s;
 
 }  // namespace
 
@@ -34,10 +31,10 @@ namespace chatterino {
 
 StreamPipeline::StreamPipeline(HlsVariant variant,
                                std::shared_ptr<FrameSink> frames,
-                               Options options, QObject *parent)
+                               bool hideAds, QObject *parent)
     : QObject(parent)
     , variant_(std::move(variant))
-    , options_(options)
+    , hideAds_(hideAds)
     , frames_(std::move(frames))
     , source_(this->variant_.url, this->variant_.viaProxy)
 {
@@ -45,8 +42,6 @@ StreamPipeline::StreamPipeline(HlsVariant variant,
                      &StreamPipeline::handleSegment);
     QObject::connect(&this->source_, &HlsSource::durationCorrected, this,
                      &StreamPipeline::correctDuration);
-    QObject::connect(&this->source_, &HlsSource::adsFound, this,
-                     &StreamPipeline::adsFound);
     QObject::connect(&this->source_, &HlsSource::ended, this, [this] {
         this->sourceEnded_ = true;
         if (this->parts_.empty())
@@ -95,8 +90,8 @@ void StreamPipeline::setVolume(int volume, bool muted)
 
 void StreamPipeline::applyVolume(const Part &part) const
 {
-    part.session->setVolume(
-        this->volume_, this->muted_ || (part.isAd && this->options_.muteAds));
+    part.session->setVolume(this->volume_,
+                            this->muted_ || (part.isAd && this->hideAds_));
 }
 
 const HlsVariant &StreamPipeline::variant() const
@@ -112,8 +107,7 @@ bool StreamPipeline::isStalled() const
 bool StreamPipeline::isTooSlow() const
 {
     return this->stalled_ && !this->parts_.empty() &&
-           this->parts_.front().ready && !this->parts_.front().isAd &&
-           !this->options_.recording;
+           this->parts_.front().ready && !this->parts_.front().isAd;
 }
 
 bool StreamPipeline::isAd() const
@@ -121,14 +115,9 @@ bool StreamPipeline::isAd() const
     return !this->parts_.empty() && this->parts_.front().isAd;
 }
 
-bool StreamPipeline::isRecording() const
-{
-    return this->options_.recording;
-}
-
 bool StreamPipeline::isHiddenAd() const
 {
-    return this->options_.muteAds && this->isAd();
+    return this->hideAds_ && this->isAd();
 }
 
 double StreamPipeline::buffered() const
@@ -277,14 +266,11 @@ void StreamPipeline::playFirstPart()
 
 void StreamPipeline::check()
 {
-    const std::chrono::milliseconds stuckTimeout =
-        this->options_.recording ? STUCK_TIMEOUT_RECORDING : STUCK_TIMEOUT;
-
     if (this->parts_.empty() || !this->parts_.front().ready)
     {
         this->setStalled(true);
         if (std::chrono::milliseconds(this->sinceProgress_.elapsed()) >
-            2 * stuckTimeout)
+            2 * STUCK_TIMEOUT)
         {
             this->fail("The stream stopped loading");
         }
@@ -315,15 +301,13 @@ void StreamPipeline::check()
         this->sinceProgress_.restart();
     }
     else if (std::chrono::milliseconds(this->sinceProgress_.elapsed()) >
-             stuckTimeout)
+             STUCK_TIMEOUT)
     {
         this->fail("The stream got stuck");
         return;
     }
 
-    if (this->buffered() > (this->options_.recording
-                                ? MAX_BUFFERED_SECONDS_RECORDING
-                                : MAX_BUFFERED_SECONDS))
+    if (this->buffered() > MAX_BUFFERED_SECONDS)
     {
         Q_EMIT this->tooFarBehind();
     }

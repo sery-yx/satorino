@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include "player/AdWatcher.hpp"
 #include "player/FrameSink.hpp"
 #include "player/HlsPlaylist.hpp"
 #include "player/PlayerOptions.hpp"
@@ -68,12 +67,11 @@ public:
     bool isRunning() const;
     const QString &errorMessage() const;
     bool isAd() const;
-    /// satorino: There's an ad that can't be avoided, so it's muted and covered
+    /// satorino: There's an ad that couldn't be avoided, so it's muted and
+    /// covered
     bool isHiddenAd() const;
-    /// satorino: Why the ad is shown as covered instead of the recording
+    /// satorino: Why it couldn't be avoided
     QString hiddenAdReason() const;
-    /// satorino: Playing the recording because the live stream has ads
-    bool isBlockingAd() const;
 
     const PlayerOptions &options() const;
     /// Muted or at 0 volume
@@ -102,15 +100,7 @@ Q_SIGNALS:
 private:
     void find();
     void handleStream(StreamResult result);
-    void startPipeline(const HlsVariant &variant, bool recording = false);
-    /// satorino: Plays the recording until the ads are over
-    void blockAds(const StreamPipeline &pipeline);
-    void recordingFailed();
-    /// Loads the stream again if the settings for ads were changed
-    void reloadForAds();
-    /// Loads the live stream again if it can't be checked for ads anymore
-    void refreshLive();
-    void goBackToLive();
+    void startPipeline(const HlsVariant &variant);
     void usePending();
     void updateQuality();
     void restart(const QString &reason);
@@ -118,6 +108,8 @@ private:
     void setState(State state);
     void updateState();
     void applyVolume();
+    /// satorino: Loads the stream again after the settings for ads were changed
+    void reloadForAds();
 
     std::shared_ptr<const PlayerChannel> channel_;
     PlayerOptions options_;
@@ -144,16 +136,7 @@ private:
     std::optional<int64_t> maxBandwidth_;
     QTimer maxBandwidthTimer_;
 
-    // satorino: blocking ads
-    std::vector<HlsVariant> recordingVariants_;
-    bool findingRecording_ = false;
-    /// Not every stream has a recording, so don't ask for it all the time
-    QElapsedTimer sinceRecordingFailed_;
-    /// The quality of the live stream that had ads
-    HlsVariant adVariant_;
-    AdWatcher adWatcher_;
-    QTimer refreshTimer_;
-    /// The address of the proxy changes with every key while typing it
+    /// satorino: The address of a proxy changes with every key while typing it
     QTimer settingsTimer_;
     pajlada::Signals::SignalHolder settingsConnections_;
 };
