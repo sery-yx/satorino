@@ -16,9 +16,6 @@ namespace {
 
 using namespace chatterino;
 
-/// How many complete segments to start with. Fewer means less delay, but also
-/// that short hiccups of the connection can be seen.
-constexpr size_t START_SEGMENTS = 2;
 /// Twitch only adds the stream when an ad is already over, so there has to be
 /// more to not run out in between. New playlists have about this many.
 constexpr size_t START_SEGMENTS_AD = 4;
@@ -97,12 +94,13 @@ void HlsSource::handlePlaylist(const HlsMediaPlaylist &playlist)
         return;
     }
 
+    bool foundAds = false;
     const auto &segments = playlist.segments;
     if (!segments.empty())
     {
         const auto nComplete = segments.size() - playlist.nPrefetch;
         const auto nStart =
-            segments.back().isAd ? START_SEGMENTS_AD : START_SEGMENTS;
+            segments.back().isAd ? START_SEGMENTS_AD : HLS_START_SEGMENTS;
         const auto liveSequence =
             segments[nComplete - std::min(nComplete, nStart)].sequence;
 
@@ -143,6 +141,8 @@ void HlsSource::handlePlaylist(const HlsMediaPlaylist &playlist)
                 this->gap_ = false;
             }
             this->nextSequence_ = segment.sequence + 1;
+            foundAds |= segment.isAd && !this->inAds_;
+            this->inAds_ = segment.isAd;
         }
     }
 
@@ -154,6 +154,11 @@ void HlsSource::handlePlaylist(const HlsMediaPlaylist &playlist)
 
     this->loadSegments();
     this->emitLoaded();
+
+    if (foundAds)
+    {
+        Q_EMIT this->adsFound();
+    }
 }
 
 void HlsSource::correctDurations(const HlsMediaPlaylist &playlist)

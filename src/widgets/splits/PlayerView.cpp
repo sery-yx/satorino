@@ -216,7 +216,11 @@ public:
         this->volumeBar_->update();
 
         QString status;
-        if (player.isAd())
+        if (player.isBlockingAd())
+        {
+            status = u"Ad blocked"_s;
+        }
+        else if (player.isAd())
         {
             status = u"Ad"_s;
         }
@@ -447,7 +451,8 @@ void PlayerView::paintEvent(QPaintEvent * /*event*/)
     QPainter painter(this);
     painter.fillRect(this->rect(), Qt::black);
 
-    if (!this->frame_.isNull() && !this->fullscreenView_)
+    if (!this->frame_.isNull() && !this->fullscreenView_ &&
+        !this->player_->isHiddenAd())
     {
         // The frame was already scaled to fit. While resizing, it's off a bit
         // until the next frame.
@@ -755,6 +760,11 @@ std::pair<QString, QString> PlayerView::statusText() const
     if (this->fullscreenView_)
     {
         return {u"Playing in fullscreen"_s, {}};
+    }
+    // satorino
+    if (this->player_->isHiddenAd())
+    {
+        return {u"Ad break"_s, u"The stream continues after the ads"_s};
     }
 
     switch (this->player_->state())

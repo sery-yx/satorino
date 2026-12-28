@@ -295,6 +295,12 @@ struct GqlPlaybackAccessToken {
     QString signature;
 };
 
+// satorino
+struct GqlRecordingAccess {
+    QString videoID;
+    GqlPlaybackAccessToken token;
+};
+
 struct GqlChannelPointRedeemResult {
     qint64 balance = -1;
     QString emoteId;
@@ -653,6 +659,12 @@ void startAd(const QString &channelId, int lengthSeconds,
 void getPlaybackAccessToken(
     const QString &channelLogin, const QString &oauthToken,
     std::function<void(std::optional<GqlPlaybackAccessToken>)> successCallback,
+    std::function<void(const QString &)> failureCallback);
+/// satorino: The video that's being recorded of a live stream. It's empty if
+/// the channel is offline or doesn't save its streams.
+void getLiveRecordingAccess(
+    const QString &channelLogin, const QString &oauthToken,
+    std::function<void(std::optional<GqlRecordingAccess>)> successCallback,
     std::function<void(const QString &)> failureCallback);
 
 }  // namespace TwitchGql

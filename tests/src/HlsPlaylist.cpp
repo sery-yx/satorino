@@ -259,6 +259,49 @@ TEST(HlsPlaylist, PickAutomatic)
     EXPECT_EQ(pick({}, 50), u"160p");
 }
 
+// satorino
+TEST(HlsPlaylist, StartsWithoutAds)
+{
+    const HlsSegment live;
+    const HlsSegment ad{.isAd = true};
+
+    EXPECT_FALSE(startsWithoutAds({}));
+    EXPECT_FALSE(startsWithoutAds({.segments = {live}}));
+    EXPECT_FALSE(startsWithoutAds({.segments = {live, ad, live}}));
+    EXPECT_TRUE(startsWithoutAds({.segments = {ad, live, live}}));
+    // segments that are still being created don't count
+    EXPECT_FALSE(
+        startsWithoutAds({.segments = {ad, live, live}, .nPrefetch = 1}));
+    EXPECT_FALSE(
+        startsWithoutAds({.segments = {live, live, live, ad}, .nPrefetch = 1}));
+    EXPECT_TRUE(
+        startsWithoutAds({.segments = {ad, live, live, live}, .nPrefetch = 1}));
+}
+
+// satorino
+TEST(HlsPlaylist, OnlyKeepsTheEndOfRecordings)
+{
+    QString text = u"#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n"
+                   "#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-MAP:URI=\"init.mp4\"\n"_s;
+    for (int i = 0; i < 5000; i++)
+    {
+        text += u"#EXTINF:10.000,\n%1.ts\n"_s.arg(i);
+    }
+
+    const auto playlist = parseHlsMediaPlaylist(text, BASE_URL);
+    ASSERT_TRUE(playlist.has_value());
+    ASSERT_EQ(playlist->segments.size(), 20);
+    EXPECT_EQ(playlist->segments.front().sequence, 4980);
+    EXPECT_EQ(playlist->segments.back(),
+              (HlsSegment{
+                  .sequence = 4999,
+                  .url = QUrl(u"https://example.com/live/4999.ts"_s),
+                  .header = QUrl(u"https://example.com/live/init.mp4"_s),
+                  .duration = 10,
+              }));
+    EXPECT_TRUE(startsWithoutAds(*playlist));
+}
+
 TEST(HlsPlaylist, PickHidden)
 {
     EXPECT_EQ(pick({}, 0), u"160p");

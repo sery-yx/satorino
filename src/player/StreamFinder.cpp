@@ -76,7 +76,8 @@ void loadVariants(const QUrl &url, QObject *caller, Callback callback,
         .execute();
 }
 
-QUrl makeTwitchUrl(const QString &login, const QString &token,
+/// @param path What to load, without the extension
+QUrl makeTwitchUrl(const QString &path, const QString &token,
                    const QString &signature)
 {
     // the token is JSON, so it can contain characters like '+'
@@ -99,8 +100,7 @@ QUrl makeTwitchUrl(const QString &login, const QString &token,
     query.addQueryItem(u"sig"_s, encode(signature));
     query.addQueryItem(u"token"_s, encode(token));
 
-    QUrl url(u"https://usher.ttvnw.net/api/v2/channel/hls/"_s + login +
-             u".m3u8"_s);
+    QUrl url(u"https://usher.ttvnw.net/"_s + path + u".m3u8"_s);
     url.setQuery(query);
     return url;
 }
@@ -123,7 +123,8 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 callback(makeUnexpected(missingError()));
                 return;
             }
-            loadVariants(makeTwitchUrl(login, access->value, access->signature),
+            loadVariants(makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
+                                       access->value, access->signature),
                          guard.data(), callback,
                          [](const NetworkResult &result) {
                              return parseTwitchStreamError(
@@ -141,6 +142,47 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 qCDebug(chatterinoPlayer)
                     << "Can't watch as the user, trying without:" << error;
                 findTwitchStream(login, {}, guard.data(), callback);
+                return;
+            }
+            callback(makeUnexpected(otherError(error)));
+        });
+}
+
+void findTwitchRecording(const QString &login, const QString &oauthToken,
+                         QObject *caller, const Callback &callback)
+{
+    const QPointer<QObject> guard(caller);
+
+    TwitchGql::getLiveRecordingAccess(
+        login, oauthToken,
+        [guard, callback](const std::optional<GqlRecordingAccess> &access) {
+            if (guard.isNull())
+            {
+                return;
+            }
+            if (!access)
+            {
+                callback(makeUnexpected(
+                    otherError(u"This stream isn't being recorded"_s)));
+                return;
+            }
+            loadVariants(
+                makeTwitchUrl(u"vod/v2/"_s + access->videoID,
+                              access->token.value, access->token.signature),
+                guard.data(), callback, [](const NetworkResult &result) {
+                    return otherError(u"Can't load the recording (%1)"_s.arg(
+                        result.formatError()));
+                });
+        },
+        [login, oauthToken, guard, callback](const QString &error) {
+            if (guard.isNull())
+            {
+                return;
+            }
+            if (!oauthToken.isEmpty())
+            {
+                // like in findTwitchStream
+                findTwitchRecording(login, {}, guard.data(), callback);
                 return;
             }
             callback(makeUnexpected(otherError(error)));
@@ -200,6 +242,19 @@ void findStream(const PlayerChannel &channel, QObject *caller,
             findKickStream(channel.getName(), caller, callback);
             break;
     }
+}
+
+void findRecording(const PlayerChannel &channel, QObject *caller,
+                   std::function<void(StreamResult)> callback)
+{
+    if (channel.platform() != PlayerChannel::Platform::Twitch)
+    {
+        callback(makeUnexpected(otherError(u"Only for Twitch"_s)));
+        return;
+    }
+    findTwitchRecording(channel.getName(),
+                        MoltorinoAuth::resolveCurrentUserToken().token, caller,
+                        callback);
 }
 
 StreamError parseTwitchStreamError(int status, const QByteArray &body)

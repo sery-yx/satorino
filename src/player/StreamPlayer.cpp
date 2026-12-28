@@ -7,6 +7,7 @@
 #include "common/QLogging.hpp"
 #include "player/PlayerChannel.hpp"
 #include "player/StreamPipeline.hpp"
+#include "singletons/Settings.hpp"
 
 #include <algorithm>
 
@@ -33,6 +34,10 @@ constexpr auto HIDDEN_DELAY = 10s;
 constexpr auto STALL_WINDOW = 60s;
 /// ... and tries a better one again after this
 constexpr auto LOWER_QUALITY_FOR = 5min;
+
+/// satorino: Try to find a recording again after this
+constexpr auto RECORDING_RETRY = 60s;
+constexpr auto REFRESH_LIVE_INTERVAL = 10s;
 
 }  // namespace
 
@@ -65,6 +70,15 @@ StreamPlayer::StreamPlayer(std::shared_ptr<const PlayerChannel> channel,
         this->maxBandwidth_.reset();
         this->updateQuality();
     });
+
+    QObject::connect(&this->adWatcher_, &AdWatcher::adsOver, this,
+                     &StreamPlayer::goBackToLive);
+    QObject::connect(&this->adWatcher_, &AdWatcher::failed, this,
+                     &StreamPlayer::refreshLive);
+    this->refreshTimer_.setSingleShot(true);
+    this->refreshTimer_.setInterval(REFRESH_LIVE_INTERVAL);
+    QObject::connect(&this->refreshTimer_, &QTimer::timeout, this,
+                     &StreamPlayer::refreshLive);
 }
 
 StreamPlayer::~StreamPlayer() = default;
@@ -150,6 +164,16 @@ const QString &StreamPlayer::errorMessage() const
 bool StreamPlayer::isAd() const
 {
     return this->active_ && this->active_->isAd();
+}
+
+bool StreamPlayer::isHiddenAd() const
+{
+    return this->active_ && this->active_->isHiddenAd();
+}
+
+bool StreamPlayer::isBlockingAd() const
+{
+    return this->active_ && this->active_->isRecording();
 }
 
 const PlayerOptions &StreamPlayer::options() const
@@ -311,9 +335,21 @@ void StreamPlayer::updateQuality()
         return;
     }
 
-    const auto *variant =
-        pickHlsVariant(this->variants_, this->options_.quality,
-                       this->visibleSize_.height(), this->maxBandwidth_);
+    // satorino: the recording has its own list of qualities
+    if (this->isBlockingAd() && this->pending_ &&
+        !this->pending_->isRecording())
+    {
+        // almost back to live
+        this->qualityTimer_.start(RESIZE_DELAY);
+        return;
+    }
+    const auto &current = this->pending_ ? this->pending_ : this->active_;
+    const bool recording = current && current->isRecording();
+
+    const auto *variant = pickHlsVariant(
+        recording ? this->recordingVariants_ : this->variants_,
+        this->options_.quality, this->visibleSize_.height(),
+        this->maxBandwidth_);
     if (variant == nullptr)
     {
         return;
@@ -329,15 +365,24 @@ void StreamPlayer::updateQuality()
         return;
     }
 
-    this->startPipeline(*variant);
+    this->startPipeline(*variant, recording);
 }
 
-void StreamPlayer::startPipeline(const HlsVariant &variant)
+void StreamPlayer::startPipeline(const HlsVariant &variant, bool recording)
 {
     qCDebug(chatterinoPlayer)
-        << "Loading" << this->channel_->getName() << variant.name;
+        << "Loading" << this->channel_->getName() << variant.name
+        << (recording ? "(recording)" : "");
 
-    this->pending_ = std::make_unique<StreamPipeline>(variant, this->frames_);
+    const bool blockAds =
+        getSettings()->satorinoPlayerBlockAds &&
+        this->channel_->platform() == PlayerChannel::Platform::Twitch;
+    this->pending_ = std::make_unique<StreamPipeline>(
+        variant, this->frames_,
+        StreamPipeline::Options{
+            .recording = recording,
+            .muteAds = blockAds,
+        });
     auto *pipeline = this->pending_.get();
     pipeline->setVolume(this->options_.volume, this->options_.muted);
 
@@ -355,10 +400,23 @@ void StreamPlayer::startPipeline(const HlsVariant &variant)
     QObject::connect(
         pipeline, &StreamPipeline::failed, this,
         [this, pipeline](const QString &reason) {
+            if ((this->pending_.get() == pipeline ||
+                 this->active_.get() == pipeline) &&
+                pipeline->isRecording())
+            {
+                qCDebug(chatterinoPlayer) << "Recording failed:" << reason;
+                this->recordingFailed();
+                return;
+            }
             if (this->pending_.get() == pipeline && this->active_)
             {
                 // what's playing still works, so this can be tried later
                 this->pending_.reset();
+                if (this->isBlockingAd())
+                {
+                    this->refreshTimer_.start();
+                    return;
+                }
                 this->qualityTimer_.start(HIDDEN_DELAY);
                 return;
             }
@@ -395,10 +453,24 @@ void StreamPlayer::startPipeline(const HlsVariant &variant)
             if (this->active_.get() == pipeline && !this->pending_)
             {
                 qCDebug(chatterinoPlayer) << "Too far behind, going to live";
-                this->startPipeline(HlsVariant(pipeline->variant()));
+                this->startPipeline(HlsVariant(pipeline->variant()),
+                                    pipeline->isRecording());
             }
         },
         Qt::QueuedConnection);
+    if (blockAds && !recording)
+    {
+        QObject::connect(
+            pipeline, &StreamPipeline::adsFound, this,
+            [this, pipeline] {
+                if (this->pending_.get() == pipeline ||
+                    this->active_.get() == pipeline)
+                {
+                    this->blockAds(*pipeline);
+                }
+            },
+            Qt::QueuedConnection);
+    }
 
     pipeline->start();
 }
@@ -407,6 +479,10 @@ void StreamPlayer::usePending()
 {
     this->active_ = std::move(this->pending_);
     this->active_->activate();
+    if (this->active_->isRecording())
+    {
+        this->adWatcher_.start(this->adUrl_);
+    }
     if (this->active_->variant().isAudioOnly())
     {
         this->frames_->clear();
@@ -415,6 +491,133 @@ void StreamPlayer::usePending()
     this->updateState();
     // this could be another quality in the same state
     Q_EMIT this->changed();
+}
+
+void StreamPlayer::blockAds(const StreamPipeline &pipeline)
+{
+    this->adUrl_ = pipeline.variant().url;
+
+    if (this->isBlockingAd())
+    {
+        // going back to live was too early
+        this->pending_.reset();
+        this->adWatcher_.start(this->adUrl_);
+        return;
+    }
+    if (this->findingRecording_ ||
+        (this->pending_ && this->pending_->isRecording()) ||
+        (this->sinceRecordingFailed_.isValid() &&
+         std::chrono::milliseconds(this->sinceRecordingFailed_.elapsed()) <
+             RECORDING_RETRY))
+    {
+        return;
+    }
+
+    this->findingRecording_ = true;
+    findRecording(
+        *this->channel_, this,
+        [this, request = this->request_](StreamResult result) {
+            if (request != this->request_)
+            {
+                return;
+            }
+            this->findingRecording_ = false;
+
+            const auto *variant =
+                result ? pickHlsVariant(*result, this->options_.quality,
+                                        this->visibleSize_.height(),
+                                        this->maxBandwidth_)
+                       : nullptr;
+            if (variant == nullptr)
+            {
+                qCDebug(chatterinoPlayer)
+                    << "No recording for" << this->channel_->getName();
+                this->sinceRecordingFailed_.start();
+                return;
+            }
+            const auto picked = *variant;
+            this->recordingVariants_ = *std::move(result);
+            this->startPipeline(picked, true);
+        });
+}
+
+void StreamPlayer::recordingFailed()
+{
+    const bool wasActive = this->isBlockingAd();
+    this->sinceRecordingFailed_.start();
+    if (this->pending_ && this->pending_->isRecording())
+    {
+        this->pending_.reset();
+        if (this->active_)
+        {
+            // it can still go back to live
+            return;
+        }
+    }
+    if (wasActive)
+    {
+        this->active_.reset();
+        this->adWatcher_.stop();
+        this->refreshTimer_.stop();
+        if (this->pending_)
+        {
+            this->setState(State::Loading);
+            return;
+        }
+    }
+
+    // the ad is muted and covered
+    this->setState(State::Loading);
+    if (this->variants_.empty())
+    {
+        this->find();
+        return;
+    }
+    this->updateQuality();
+}
+
+void StreamPlayer::refreshLive()
+{
+    if (!this->isBlockingAd())
+    {
+        return;
+    }
+    this->refreshTimer_.stop();
+
+    findStream(*this->channel_, this,
+               [this, request = this->request_](StreamResult result) {
+                   if (request != this->request_ || !this->isBlockingAd())
+                   {
+                       return;
+                   }
+                   if (!result)
+                   {
+                       // the recording ends as well if they're offline
+                       this->refreshTimer_.start();
+                       return;
+                   }
+                   this->variants_ = *std::move(result);
+                   this->adUrl_ = this->variants_.front().url;
+                   this->adWatcher_.start(this->adUrl_);
+                   Q_EMIT this->changed();
+               });
+}
+
+void StreamPlayer::goBackToLive()
+{
+    if (!this->isBlockingAd())
+    {
+        return;
+    }
+    const auto *variant =
+        pickHlsVariant(this->variants_, this->options_.quality,
+                       this->visibleSize_.height(), this->maxBandwidth_);
+    if (variant == nullptr)
+    {
+        this->refreshLive();
+        return;
+    }
+    this->startPipeline(HlsVariant(*variant));
 }
 
 void StreamPlayer::restart(const QString &reason)
@@ -444,6 +647,9 @@ void StreamPlayer::stop()
     this->retryTimer_.stop();
     this->stableTimer_.stop();
     this->qualityTimer_.stop();
+    this->refreshTimer_.stop();
+    this->adWatcher_.stop();
+    this->findingRecording_ = false;
     this->pending_.reset();
     this->active_.reset();
 }

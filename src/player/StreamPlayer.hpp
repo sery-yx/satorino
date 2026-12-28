@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "player/AdWatcher.hpp"
 #include "player/FrameSink.hpp"
 #include "player/HlsPlaylist.hpp"
 #include "player/PlayerOptions.hpp"
@@ -66,6 +67,10 @@ public:
     bool isRunning() const;
     const QString &errorMessage() const;
     bool isAd() const;
+    /// satorino: There's an ad that can't be avoided, so it's muted and covered
+    bool isHiddenAd() const;
+    /// satorino: Playing the recording because the live stream has ads
+    bool isBlockingAd() const;
 
     const PlayerOptions &options() const;
     /// Muted or at 0 volume
@@ -94,7 +99,13 @@ Q_SIGNALS:
 private:
     void find();
     void handleStream(StreamResult result);
-    void startPipeline(const HlsVariant &variant);
+    void startPipeline(const HlsVariant &variant, bool recording = false);
+    /// satorino: Plays the recording until the ads are over
+    void blockAds(const StreamPipeline &pipeline);
+    void recordingFailed();
+    /// Loads the live stream again if it can't be checked for ads anymore
+    void refreshLive();
+    void goBackToLive();
     void usePending();
     void updateQuality();
     void restart(const QString &reason);
@@ -127,6 +138,16 @@ private:
     /// Automatic doesn't use anything better if the connection is too slow
     std::optional<int64_t> maxBandwidth_;
     QTimer maxBandwidthTimer_;
+
+    // satorino: blocking ads
+    std::vector<HlsVariant> recordingVariants_;
+    bool findingRecording_ = false;
+    /// Not every stream has a recording, so don't ask for it all the time
+    QElapsedTimer sinceRecordingFailed_;
+    /// The quality of the live stream that had ads
+    QUrl adUrl_;
+    AdWatcher adWatcher_;
+    QTimer refreshTimer_;
 };
 
 }  // namespace chatterino

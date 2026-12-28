@@ -465,6 +465,8 @@ set(SOURCE_FILES
         messages/ast/Parser.hpp
         messages/ast/Parser.cpp
 
+        player/AdWatcher.cpp
+        player/AdWatcher.hpp
         player/FrameSink.cpp
         player/FrameSink.hpp
         player/HlsPlaylist.cpp

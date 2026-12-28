@@ -1488,6 +1488,9 @@ public:
                                             true};
     QStringSetting satorinoMentionTabs = {"/satorino/mentions/tabs", ""};
 
+    // satorino: only affects streams in player splits
+    BoolSetting satorinoPlayerBlockAds = {"/satorino/player/blockAds", false};
+
     // satorino: badges hidden for single users, see HiddenBadges.hpp
     BoolSetting satorinoHiddenBadgesEnabled = {
         "/satorino/hiddenBadges/enabled", true};

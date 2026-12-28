@@ -1738,6 +1738,18 @@ without a pin button are unchanged.
 
 Opens `https://vanity.chat/user/<login>` instead of the old site.
 
+## Blocking ads in player splits
+
+Settings -> satorino -> Streams in splits, off by default. Twitch puts ads into
+the video. Asking for another player type, device or country doesn't avoid them
+(tested on 2026-12-28), and every new session starts its own countdown.
+
+`StreamPlayer::blockAds` plays the recording of the running stream instead
+(`findRecording`, `archiveVideo` in GQL). It never has ads, but about a third of
+the channels don't save their streams. For those, `StreamPipeline` mutes the ad
+and `PlayerView` covers it. `AdWatcher` keeps loading the live playlist, since
+the ads only pass while it's loaded, and then the player goes back to live.
+
 ## Badges of single users
 
 Settings -> satorino -> Badges of single users hides chosen badge types on

@@ -246,6 +246,15 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Choose how Twitch community gift batches appear in chat.")
         ->addKeywords({"Twitch", "gifted subs", "compress", "recipients"})
         ->addTo(layout);
+    layout.addTitle("Streams in splits");
+    SettingWidget::checkbox("Block ads on Twitch streams",
+                            getSettings()->satorinoPlayerBlockAds)
+        ->setTooltip("During ads, the stream continues from its recording, "
+                     "about half a minute behind, and goes back to live after "
+                     "them. If the channel doesn't save its streams, the ads "
+                     "are muted and covered. Applies when a stream is loaded.")
+        ->addKeywords({"ad", "ads", "adblock", "player", "watch", "video"})
+        ->addTo(layout);
     layout.addTitle("Badges of single users");
     layout.addDescription(
         "Hide badges on certain people and keep them on everybody else.");

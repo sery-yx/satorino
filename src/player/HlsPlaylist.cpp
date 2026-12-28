@@ -95,6 +95,9 @@ QString makeVariantName(const chatterino::HlsVariant &variant)
     return name;
 }
 
+/// satorino: Recordings of long streams have thousands of segments
+constexpr qsizetype MAX_RECORDING_SEGMENTS = 20;
+
 struct AdBreak {
     QDateTime start;
     QDateTime end;
@@ -163,6 +166,12 @@ std::optional<HlsMediaPlaylist> parseHlsMediaPlaylist(QStringView text,
 
     HlsMediaPlaylist playlist;
     std::vector<AdBreak> ads;
+
+    qsizetype nSkipped = 0;
+    if (text.contains(u"#EXT-X-PLAYLIST-TYPE:EVENT"))
+    {
+        nSkipped = text.count(u"#EXTINF:") - MAX_RECORDING_SEGMENTS;
+    }
 
     int64_t sequence = 0;
     QUrl header;
@@ -257,11 +266,30 @@ std::optional<HlsMediaPlaylist> parseHlsMediaPlaylist(QStringView text,
         }
         else if (!line.isEmpty() && !line.startsWith(u'#'))
         {
+            if (nSkipped > 0)
+            {
+                nSkipped--;
+                sequence++;
+                discontinuity = false;
+                continue;
+            }
             addSegment(line);
         }
     }
 
     return playlist;
+}
+
+bool startsWithoutAds(const HlsMediaPlaylist &playlist)
+{
+    const auto &segments = playlist.segments;
+    const auto nStart = playlist.nPrefetch + HLS_START_SEGMENTS;
+    return segments.size() >= nStart &&
+           std::all_of(segments.rbegin(),
+                       segments.rbegin() + static_cast<std::ptrdiff_t>(nStart),
+                       [](const auto &segment) {
+                           return !segment.isAd;
+                       });
 }
 
 const HlsVariant *pickHlsVariant(const std::vector<HlsVariant> &variants,
