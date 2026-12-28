@@ -227,6 +227,10 @@ public:
         else if (const auto *variant = player.currentVariant())
         {
             status = qualityName(*variant);
+            if (variant->viaProxy)
+            {
+                status += u" (proxy)"_s;
+            }
         }
         this->statusLabel_->setText(status);
         this->qualityButton_->setVisible(!player.variants().empty());

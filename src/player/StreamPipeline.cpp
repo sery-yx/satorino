@@ -39,7 +39,7 @@ StreamPipeline::StreamPipeline(HlsVariant variant,
     , variant_(std::move(variant))
     , options_(options)
     , frames_(std::move(frames))
-    , source_(this->variant_.url)
+    , source_(this->variant_.url, this->variant_.viaProxy)
 {
     QObject::connect(&this->source_, &HlsSource::segmentLoaded, this,
                      &StreamPipeline::handleSegment);

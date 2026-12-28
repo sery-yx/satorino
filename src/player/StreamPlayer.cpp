@@ -481,7 +481,7 @@ void StreamPlayer::usePending()
     this->active_->activate();
     if (this->active_->isRecording())
     {
-        this->adWatcher_.start(this->adUrl_);
+        this->adWatcher_.start(this->adVariant_);
     }
     if (this->active_->variant().isAudioOnly())
     {
@@ -495,16 +495,17 @@ void StreamPlayer::usePending()
 
 void StreamPlayer::blockAds(const StreamPipeline &pipeline)
 {
-    this->adUrl_ = pipeline.variant().url;
+    this->adVariant_ = pipeline.variant();
 
     if (this->isBlockingAd())
     {
         // going back to live was too early
         this->pending_.reset();
-        this->adWatcher_.start(this->adUrl_);
+        this->adWatcher_.start(this->adVariant_);
         return;
     }
-    if (this->findingRecording_ ||
+    // without it, the ad is only muted and covered
+    if (!getSettings()->satorinoPlayerAdRecording || this->findingRecording_ ||
         (this->pending_ && this->pending_->isRecording()) ||
         (this->sinceRecordingFailed_.isValid() &&
          std::chrono::milliseconds(this->sinceRecordingFailed_.elapsed()) <
@@ -597,8 +598,8 @@ void StreamPlayer::refreshLive()
                        return;
                    }
                    this->variants_ = *std::move(result);
-                   this->adUrl_ = this->variants_.front().url;
-                   this->adWatcher_.start(this->adUrl_);
+                   this->adVariant_ = this->variants_.front();
+                   this->adWatcher_.start(this->adVariant_);
                    Q_EMIT this->changed();
                });
 }

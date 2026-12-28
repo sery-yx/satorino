@@ -4,9 +4,8 @@
 
 #include "player/AdWatcher.hpp"
 
-#include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
-#include "player/HlsPlaylist.hpp"
+#include "player/PlaylistRequest.hpp"
 
 #include <chrono>
 
@@ -31,10 +30,10 @@ AdWatcher::AdWatcher(QObject *parent)
                      &AdWatcher::loadPlaylist);
 }
 
-void AdWatcher::start(const QUrl &playlistUrl)
+void AdWatcher::start(const HlsVariant &variant)
 {
     this->stop();
-    this->playlistUrl_ = playlistUrl;
+    this->variant_ = variant;
     this->failures_ = 0;
     this->loadPlaylist();
 }
@@ -48,16 +47,15 @@ void AdWatcher::stop()
 void AdWatcher::loadPlaylist()
 {
     const auto request = ++this->request_;
-    NetworkRequest(this->playlistUrl_)
-        .caller(this)
-        .timeout(TIMEOUT_MS)
-        .onSuccess([this, request](const NetworkResult &result) {
+    requestPlaylist(
+        this->variant_.url, this, TIMEOUT_MS, this->variant_.viaProxy,
+        [this, request](const NetworkResult &result) {
             if (request != this->request_)
             {
                 return;
             }
             const auto playlist = parseHlsMediaPlaylist(
-                QString::fromUtf8(result.getData()), this->playlistUrl_);
+                QString::fromUtf8(result.getData()), this->variant_.url);
             if (!playlist)
             {
                 this->handleFailure(0);
@@ -70,14 +68,13 @@ void AdWatcher::loadPlaylist()
                 return;
             }
             this->timer_.start();
-        })
-        .onError([this, request](const NetworkResult &result) {
+        },
+        [this, request](const NetworkResult &result) {
             if (request == this->request_)
             {
                 this->handleFailure(result.status().value_or(0));
             }
-        })
-        .execute();
+        });
 }
 
 void AdWatcher::handleFailure(int status)
@@ -86,6 +83,10 @@ void AdWatcher::handleFailure(int status)
     // 4xx means that the stream is over or that our access expired
     if ((status >= 400 && status < 500) || this->failures_ >= MAX_FAILURES)
     {
+        if (this->variant_.viaProxy)
+        {
+            playerProxyFailed();
+        }
         Q_EMIT this->failed();
         return;
     }

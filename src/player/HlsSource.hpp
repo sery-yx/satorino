@@ -27,7 +27,9 @@ class HlsSource final : public QObject
     Q_OBJECT
 
 public:
-    explicit HlsSource(QUrl playlistUrl, QObject *parent = nullptr);
+    /// @param viaProxy satorino: Load the playlist through the user's proxy
+    explicit HlsSource(QUrl playlistUrl, bool viaProxy = false,
+                       QObject *parent = nullptr);
 
     void start();
 
@@ -67,6 +69,7 @@ private:
     Download *findDownload(int64_t sequence);
 
     QUrl playlistUrl_;
+    bool viaProxy_;
     QTimer pollTimer_;
     int playlistFailures_ = 0;
 

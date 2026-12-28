@@ -7,6 +7,7 @@
 #include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
 #include "common/QLogging.hpp"
+#include "player/PlaylistRequest.hpp"
 
 #include <QStringBuilder>
 
@@ -41,9 +42,10 @@ int pollDelayMs(const HlsMediaPlaylist &playlist)
 
 namespace chatterino {
 
-HlsSource::HlsSource(QUrl playlistUrl, QObject *parent)
+HlsSource::HlsSource(QUrl playlistUrl, bool viaProxy, QObject *parent)
     : QObject(parent)
     , playlistUrl_(std::move(playlistUrl))
+    , viaProxy_(viaProxy)
 {
     this->pollTimer_.setSingleShot(true);
     QObject::connect(&this->pollTimer_, &QTimer::timeout, this,
@@ -57,10 +59,9 @@ void HlsSource::start()
 
 void HlsSource::loadPlaylist()
 {
-    NetworkRequest(this->playlistUrl_)
-        .caller(this)
-        .timeout(PLAYLIST_TIMEOUT_MS)
-        .onSuccess([this](const NetworkResult &result) {
+    requestPlaylist(
+        this->playlistUrl_, this, PLAYLIST_TIMEOUT_MS, this->viaProxy_,
+        [this](const NetworkResult &result) {
             auto playlist = parseHlsMediaPlaylist(
                 QString::fromUtf8(result.getData()), this->playlistUrl_);
             if (!playlist)
@@ -70,21 +71,24 @@ void HlsSource::loadPlaylist()
             }
             this->playlistFailures_ = 0;
             this->handlePlaylist(*playlist);
-        })
-        .onError([this](const NetworkResult &result) {
+        },
+        [this](const NetworkResult &result) {
             const auto status = result.status().value_or(0);
             this->playlistFailures_++;
             // 4xx means that the stream is over or that our access expired
             if ((status >= 400 && status < 500) ||
                 this->playlistFailures_ >= MAX_PLAYLIST_FAILURES)
             {
+                if (this->viaProxy_)
+                {
+                    playerProxyFailed();
+                }
                 this->fail(u"The connection was lost (" % result.formatError() %
                            u")");
                 return;
             }
             this->pollTimer_.start(500 * this->playlistFailures_);
-        })
-        .execute();
+        });
 }
 
 void HlsSource::handlePlaylist(const HlsMediaPlaylist &playlist)

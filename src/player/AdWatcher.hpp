@@ -4,9 +4,10 @@
 
 #pragma once
 
+#include "player/HlsPlaylist.hpp"
+
 #include <QObject>
 #include <QTimer>
-#include <QUrl>
 
 namespace chatterino {
 
@@ -21,8 +22,8 @@ class AdWatcher final : public QObject
 public:
     explicit AdWatcher(QObject *parent = nullptr);
 
-    /// @param playlistUrl The quality that had the ads
-    void start(const QUrl &playlistUrl);
+    /// @param variant The quality that had the ads
+    void start(const HlsVariant &variant);
     void stop();
 
 Q_SIGNALS:
@@ -35,7 +36,7 @@ private:
     void loadPlaylist();
     void handleFailure(int status);
 
-    QUrl playlistUrl_;
+    HlsVariant variant_;
     QTimer timer_;
     int failures_ = 0;
     /// Used to ignore responses to old requests

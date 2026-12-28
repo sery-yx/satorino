@@ -1749,6 +1749,13 @@ the video. Asking for another player type, device or country doesn't avoid them
 the channels don't save their streams. For those, `StreamPipeline` mutes the ad
 and `PlayerView` covers it. `AdWatcher` keeps loading the live playlist, since
 the ads only pass while it's loaded, and then the player goes back to live.
+"Play the recording during ads" turns this part off, so ads are only covered.
+
+"Your own proxy" loads the playlists of Twitch streams through an HTTP or SOCKS5
+proxy (`PlaylistRequest`), but not the access token, the recording or the video.
+The quality label shows "(proxy)" while it's used. If the proxy fails, streams
+load without it for a minute. There's no default proxy: all public ones from the
+streamlink-ttvlol list were down or had ads on 2026-12-28.
 
 ## Badges of single users
 

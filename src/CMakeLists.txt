@@ -480,6 +480,8 @@ set(SOURCE_FILES
         player/PlayerOptions.hpp
         player/StreamBuffer.cpp
         player/StreamBuffer.hpp
+        player/PlaylistRequest.cpp
+        player/PlaylistRequest.hpp
         player/StreamFinder.cpp
         player/StreamFinder.hpp
         player/StreamPipeline.cpp

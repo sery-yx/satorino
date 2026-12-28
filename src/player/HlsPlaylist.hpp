@@ -23,6 +23,8 @@ struct HlsVariant {
     int height = 0;
     double frameRate = 0;
     int64_t bandwidth = 0;
+    /// satorino: Load the playlist through the user's proxy
+    bool viaProxy = false;
 
     bool isAudioOnly() const
     {

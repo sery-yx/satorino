@@ -4,9 +4,9 @@
 
 #include "player/StreamFinder.hpp"
 
-#include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
 #include "common/QLogging.hpp"
+#include "player/PlaylistRequest.hpp"
 #include "providers/kick/KickApi.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
@@ -26,6 +26,8 @@ using namespace Qt::Literals;
 using Callback = std::function<void(StreamResult)>;
 
 constexpr int TIMEOUT_MS = 10'000;
+/// satorino: It's tried again without the proxy
+constexpr int PROXY_TIMEOUT_MS = 5'000;
 
 StreamError otherError(QString message)
 {
@@ -52,13 +54,12 @@ StreamError missingError()
 }
 
 void loadVariants(const QUrl &url, QObject *caller, Callback callback,
-                  std::function<StreamError(const NetworkResult &)> parseError)
+                  std::function<StreamError(const NetworkResult &)> parseError,
+                  bool viaProxy = false)
 {
-    NetworkRequest(url)
-        .caller(caller)
-        .timeout(TIMEOUT_MS)
-        .followRedirects(true)
-        .onSuccess([url, callback](const NetworkResult &result) {
+    requestPlaylist(
+        url, caller, viaProxy ? PROXY_TIMEOUT_MS : TIMEOUT_MS, viaProxy,
+        [url, callback, viaProxy](const NetworkResult &result) {
             auto variants =
                 parseHlsVariants(QString::fromUtf8(result.getData()), url);
             if (variants.empty())
@@ -67,13 +68,45 @@ void loadVariants(const QUrl &url, QObject *caller, Callback callback,
                     otherError(u"This stream can't be played here"_s)));
                 return;
             }
+            for (auto &variant : variants)
+            {
+                variant.viaProxy = viaProxy;
+            }
             callback(std::move(variants));
-        })
-        .onError([callback, parseError = std::move(parseError)](
-                     const NetworkResult &result) {
+        },
+        [callback, parseError = std::move(parseError)](
+            const NetworkResult &result) {
             callback(makeUnexpected(parseError(result)));
-        })
-        .execute();
+        });
+}
+
+/// satorino: Loads it through the user's proxy if there's one that works
+void loadTwitchStream(const QUrl &url, QObject *caller,
+                      const Callback &callback)
+{
+    auto parseError = [](const NetworkResult &result) {
+        return parseTwitchStreamError(result.status().value_or(0),
+                                      result.getData());
+    };
+    if (!shouldUsePlayerProxy())
+    {
+        loadVariants(url, caller, callback, parseError);
+        return;
+    }
+
+    loadVariants(
+        url, caller,
+        [url, caller, callback, parseError](StreamResult result) {
+            if (result || result.error().kind == StreamError::Kind::Offline)
+            {
+                callback(std::move(result));
+                return;
+            }
+            playerProxyFailed();
+            // the caller still exists if this is called
+            loadVariants(url, caller, callback, parseError);
+        },
+        parseError, true);
 }
 
 /// @param path What to load, without the extension
@@ -123,13 +156,9 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 callback(makeUnexpected(missingError()));
                 return;
             }
-            loadVariants(makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
-                                       access->value, access->signature),
-                         guard.data(), callback,
-                         [](const NetworkResult &result) {
-                             return parseTwitchStreamError(
-                                 result.status().value_or(0), result.getData());
-                         });
+            loadTwitchStream(makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
+                                           access->value, access->signature),
+                             guard.data(), callback);
         },
         [login, oauthToken, guard, callback](const QString &error) {
             if (guard.isNull())

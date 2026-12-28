@@ -145,7 +145,7 @@ private:
     /// Not every stream has a recording, so don't ask for it all the time
     QElapsedTimer sinceRecordingFailed_;
     /// The quality of the live stream that had ads
-    QUrl adUrl_;
+    HlsVariant adVariant_;
     AdWatcher adWatcher_;
     QTimer refreshTimer_;
 };

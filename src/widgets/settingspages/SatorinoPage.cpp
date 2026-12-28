@@ -249,11 +249,28 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
     layout.addTitle("Streams in splits");
     SettingWidget::checkbox("Block ads on Twitch streams",
                             getSettings()->satorinoPlayerBlockAds)
+        ->setTooltip("Ads that can't be avoided with the options below are "
+                     "muted and covered. Applies when a stream is loaded.")
+        ->addKeywords({"ad", "ads", "adblock", "player", "watch", "video"})
+        ->addTo(layout);
+    SettingWidget::checkbox("Play the recording during ads",
+                            getSettings()->satorinoPlayerAdRecording)
         ->setTooltip("During ads, the stream continues from its recording, "
                      "about half a minute behind, and goes back to live after "
-                     "them. If the channel doesn't save its streams, the ads "
-                     "are muted and covered. Applies when a stream is loaded.")
-        ->addKeywords({"ad", "ads", "adblock", "player", "watch", "video"})
+                     "them. Not every channel saves its streams.")
+        ->addKeywords({"ad", "ads", "adblock", "player", "vod"})
+        ->conditionallyEnabledBy(getSettings()->satorinoPlayerBlockAds)
+        ->addTo(layout);
+    SettingWidget::lineEdit("Your own proxy",
+                            getSettings()->satorinoPlayerProxy,
+                            "http://user:password@host:port")
+        ->setTooltip("Optional. Only helps if the proxy is in a country where "
+                     "Twitch shows no ads. Only the playlists of Twitch "
+                     "streams go through it, not the video. HTTP and SOCKS5 "
+                     "(socks5://host:port) work. If it can't be reached, "
+                     "streams load without it.")
+        ->addKeywords({"ad", "ads", "adblock", "player", "proxy", "socks"})
+        ->conditionallyEnabledBy(getSettings()->satorinoPlayerBlockAds)
         ->addTo(layout);
     layout.addTitle("Badges of single users");
     layout.addDescription(
