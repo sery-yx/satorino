@@ -11,6 +11,8 @@
 #include "widgets/buttons/SvgButton.hpp"
 
 #include <QActionGroup>
+#include <QCursor>
+#include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -18,6 +20,7 @@
 #include <QPainter>
 #include <QScreen>
 #include <QStringBuilder>
+#include <QToolTip>
 #include <QWindow>
 
 #include <algorithm>
@@ -42,6 +45,11 @@ constexpr int CONTROLS_HEIGHT = 32;
 constexpr int VOLUME_BAR_WIDTH = 64;
 /// Hide some controls if the player is narrower than this
 constexpr int NARROW_WIDTH = 220;
+/// satorino: All buttons fit if it's at least this wide
+constexpr int ALL_BUTTONS_WIDTH = 5 * CONTROLS_HEIGHT;
+
+/// satorino: The longest time between the two clicks for reloading
+constexpr auto RELOAD_CLICK_INTERVAL = 700ms;
 
 QString qualityName(const HlsVariant &variant)
 {
@@ -52,7 +60,7 @@ SvgButton *makeButton(const QString &icon, const QString &name,
                       BaseWidget *parent)
 {
     // the controls are always on a dark background
-    const auto path = u":/buttons/player-" % icon % u".svg";
+    const QString path = u":/buttons/player-" % icon % u".svg";
     auto *button = new SvgButton({.dark = path, .light = path}, parent, {7, 7});
     button->setMouseEffectColor(Qt::white);
     button->setScaleIndependentSize(CONTROLS_HEIGHT, CONTROLS_HEIGHT);
@@ -63,7 +71,7 @@ SvgButton *makeButton(const QString &icon, const QString &name,
 
 void updateButton(SvgButton *button, const QString &icon, const QString &name)
 {
-    const auto path = u":/buttons/player-" % icon % u".svg";
+    const QString path = u":/buttons/player-" % icon % u".svg";
     if (button->source().dark == path)
     {
         return;
@@ -162,6 +170,8 @@ public:
         , muteButton_(makeButton(u"volume"_s, u"Mute"_s, this))
         , volumeBar_(new VolumeBar(view->player(), this))
         , statusLabel_(new QLabel(this))
+        , reloadButton_(makeButton(
+              u"reload"_s, u"Reload stream (double-click)"_s, this))
         , qualityButton_(makeButton(u"quality"_s, u"Quality"_s, this))
         , fullscreenButton_(makeButton(u"fullscreen"_s, u"Fullscreen"_s, this))
     {
@@ -176,6 +186,7 @@ public:
         layout->addWidget(this->volumeBar_);
         layout->addStretch(1);
         layout->addWidget(this->statusLabel_);
+        layout->addWidget(this->reloadButton_);
         layout->addWidget(this->qualityButton_);
         layout->addWidget(this->fullscreenButton_);
 
@@ -186,12 +197,16 @@ public:
             auto &player = this->view_->player();
             player.setMuted(!player.options().muted);
         });
+        QObject::connect(this->reloadButton_, &Button::leftClicked, this,
+                         &PlayerControls::handleReloadClick);
         QObject::connect(this->fullscreenButton_, &Button::leftClicked, view,
                          &PlayerView::toggleFullscreen);
         QObject::connect(this->qualityButton_, &Button::leftMousePress, this,
                          [this] {
                              auto menu = std::make_unique<QMenu>();
                              this->view_->addQualityItems(menu.get());
+                             menu->addSeparator();
+                             this->view_->addLowLatencyItem(menu.get());
                              this->qualityButton_->setMenu(std::move(menu));
                          });
     }
@@ -253,6 +268,8 @@ protected:
         const bool narrow = this->width() < NARROW_WIDTH * this->scale();
         this->volumeBar_->setVisible(!narrow);
         this->statusLabel_->setVisible(!narrow);
+        this->reloadButton_->setVisible(this->width() >=
+                                        ALL_BUTTONS_WIDTH * this->scale());
     }
 
     void scaleChangedEvent(float newScale) override
@@ -275,11 +292,30 @@ protected:
     }
 
 private:
+    /// One click could be an accident, so it has to be two
+    void handleReloadClick()
+    {
+        if (this->sinceReloadClick_.isValid() &&
+            std::chrono::milliseconds(this->sinceReloadClick_.elapsed()) <=
+                RELOAD_CLICK_INTERVAL)
+        {
+            this->sinceReloadClick_.invalidate();
+            QToolTip::hideText();
+            this->view_->player().reload();
+            return;
+        }
+        this->sinceReloadClick_.start();
+        QToolTip::showText(QCursor::pos(), u"Double-click to reload"_s,
+                           this->reloadButton_);
+    }
+
     PlayerView *view_;
+    QElapsedTimer sinceReloadClick_;
     SvgButton *playButton_;
     SvgButton *muteButton_;
     VolumeBar *volumeBar_;
     QLabel *statusLabel_;
+    SvgButton *reloadButton_;
     SvgButton *qualityButton_;
     SvgButton *fullscreenButton_;
 };
@@ -413,6 +449,7 @@ void PlayerView::addMenuItems(QMenu *menu)
     {
         this->addQualityItems(menu->addMenu(u"Quality"_s));
     }
+    this->addLowLatencyItem(menu);
 
     menu->addAction(this->isFullscreen() || this->fullscreenView_
                         ? u"Exit fullscreen"_s
@@ -444,6 +481,14 @@ void PlayerView::addQualityItems(QMenu *menu)
     {
         add(qualityName(variant), variant.name);
     }
+}
+
+void PlayerView::addLowLatencyItem(QMenu *menu)
+{
+    auto *action = menu->addAction(u"Low latency"_s, this->player_.get(),
+                                   &StreamPlayer::setLowLatency);
+    action->setCheckable(true);
+    action->setChecked(this->player_->options().lowLatency);
 }
 
 void PlayerView::paintEvent(QPaintEvent * /*event*/)

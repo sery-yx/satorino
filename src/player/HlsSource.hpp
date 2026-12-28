@@ -28,8 +28,9 @@ class HlsSource final : public QObject
 
 public:
     /// @param viaProxy satorino: Load the playlist through the proxy
+    /// @param lowLatency satorino: Start closer to the live edge
     explicit HlsSource(QUrl playlistUrl, bool viaProxy = false,
-                       QObject *parent = nullptr);
+                       bool lowLatency = false, QObject *parent = nullptr);
 
     void start();
 
@@ -68,6 +69,7 @@ private:
 
     QUrl playlistUrl_;
     bool viaProxy_;
+    bool lowLatency_;
     QTimer pollTimer_;
     int playlistFailures_ = 0;
 

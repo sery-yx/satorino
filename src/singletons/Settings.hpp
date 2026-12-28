@@ -1489,6 +1489,8 @@ public:
     QStringSetting satorinoMentionTabs = {"/satorino/mentions/tabs", ""};
 
     // satorino: only affects streams in player splits
+    BoolSetting satorinoPlayerLowLatency = {"/satorino/player/lowLatency",
+                                            false};
     BoolSetting satorinoPlayerBlockAds = {"/satorino/player/blockAds", false};
     /// Address of a preset, "custom" or empty, see PlaylistRequest.hpp
     QStringSetting satorinoPlayerProxyChoice = {"/satorino/player/proxyChoice",

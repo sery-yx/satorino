@@ -1738,6 +1738,15 @@ without a pin button are unchanged.
 
 Opens `https://vanity.chat/user/<login>` instead of the old site.
 
+## Controls of player splits
+
+- "Low latency" in the menu of the cog wheel (and the context menu) starts one
+  segment closer to live, which is about 2 seconds less delay on most streams.
+  After running out of video, it goes back to live earlier than usual. Streams
+  without prefetch segments keep the normal delay. It's saved per player
+  (`PlayerOptions::lowLatency`), and new players start with the last choice.
+- The reload button only reacts to two quick clicks.
+
 ## Blocking ads in player splits
 
 Settings -> satorino -> Streams in splits, off by default. Twitch puts ads into

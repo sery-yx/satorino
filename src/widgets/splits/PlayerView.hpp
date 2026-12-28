@@ -47,6 +47,8 @@ public:
     /// Adds items like pause, mute and quality
     void addMenuItems(QMenu *menu);
     void addQualityItems(QMenu *menu);
+    /// satorino
+    void addLowLatencyItem(QMenu *menu);
 
 Q_SIGNALS:
     void focused();

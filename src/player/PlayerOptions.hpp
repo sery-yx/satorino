@@ -22,6 +22,8 @@ struct PlayerOptions {
     /// 0 to 100
     int volume = 50;
     bool muted = false;
+    /// satorino: Less delay, but hiccups of the connection can be seen
+    bool lowLatency = false;
 
     bool operator==(const PlayerOptions &) const = default;
 };

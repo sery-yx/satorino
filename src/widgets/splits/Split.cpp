@@ -2359,7 +2359,10 @@ void Split::updatePlayer()
     this->playerView_ = new PlayerView(
         channel,
         this->playerOptions_.value_or(
-            PlayerOptions{.volume = getSettings()->playerVolume}),
+            PlayerOptions{
+                .volume = getSettings()->playerVolume,
+                .lowLatency = getSettings()->satorinoPlayerLowLatency,
+            }),
         this);
     // below the split overlay
     this->playerView_->stackUnder(this->overlay_);

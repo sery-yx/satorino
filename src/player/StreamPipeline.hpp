@@ -28,9 +28,16 @@ class StreamPipeline final : public QObject
     Q_OBJECT
 
 public:
-    /// @param hideAds satorino: Mute ads, see #isHiddenAd
+    /// satorino
+    struct Options {
+        /// Mute ads, see #isHiddenAd
+        bool hideAds = false;
+        /// Stay closer to the live edge
+        bool lowLatency = false;
+    };
+
     StreamPipeline(HlsVariant variant, std::shared_ptr<FrameSink> frames,
-                   bool hideAds, QObject *parent = nullptr);
+                   Options options, QObject *parent = nullptr);
     ~StreamPipeline() override;
     StreamPipeline(const StreamPipeline &) = delete;
     StreamPipeline(StreamPipeline &&) = delete;
@@ -83,9 +90,10 @@ private:
     void setStalled(bool stalled);
     void fail(const QString &reason);
     void applyVolume(const Part &part) const;
+    double maxBuffered() const;
 
     HlsVariant variant_;
-    bool hideAds_;
+    Options options_;
     std::shared_ptr<FrameSink> frames_;
     HlsSource source_;
     /// The first one is being played, the others come after it
@@ -95,6 +103,9 @@ private:
     QTimer checkTimer_;
     QElapsedTimer sinceProgress_;
     double lastBuffered_ = 0;
+    QElapsedTimer sinceActivated_;
+    double segmentDuration_ = 0;
+    bool ranOut_ = false;
 
     int volume_ = 0;
     bool muted_ = true;

@@ -250,6 +250,23 @@ void StreamPlayer::setQuality(const QString &quality)
     Q_EMIT this->optionsChanged();
 }
 
+void StreamPlayer::setLowLatency(bool lowLatency)
+{
+    if (this->options_.lowLatency == lowLatency)
+    {
+        return;
+    }
+    this->options_.lowLatency = lowLatency;
+    // new players start with the last choice
+    getSettings()->satorinoPlayerLowLatency = lowLatency;
+    if (const auto &current = this->pending_ ? this->pending_ : this->active_)
+    {
+        // what's playing continues until this is ready
+        this->startPipeline(HlsVariant(current->variant()));
+    }
+    Q_EMIT this->optionsChanged();
+}
+
 const std::vector<HlsVariant> &StreamPlayer::variants() const
 {
     return this->variants_;
@@ -386,11 +403,14 @@ void StreamPlayer::startPipeline(const HlsVariant &variant)
     qCDebug(chatterinoPlayer)
         << "Loading" << this->channel_->getName() << variant.name;
 
-    const bool hideAds =
-        this->channel_->platform() == PlayerChannel::Platform::Twitch &&
-        getSettings()->satorinoPlayerBlockAds;
-    this->pending_ =
-        std::make_unique<StreamPipeline>(variant, this->frames_, hideAds);
+    this->pending_ = std::make_unique<StreamPipeline>(
+        variant, this->frames_,
+        StreamPipeline::Options{
+            .hideAds =
+                this->channel_->platform() == PlayerChannel::Platform::Twitch &&
+                getSettings()->satorinoPlayerBlockAds,
+            .lowLatency = this->options_.lowLatency,
+        });
     auto *pipeline = this->pending_.get();
     pipeline->setVolume(this->options_.volume, this->options_.muted);
 

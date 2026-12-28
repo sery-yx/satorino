@@ -20,6 +20,7 @@ using namespace chatterino;
 /// How many complete segments to start with. Fewer means less delay, but also
 /// that short hiccups of the connection can be seen.
 constexpr size_t START_SEGMENTS = 2;
+constexpr size_t START_SEGMENTS_LOW_LATENCY = 1;
 /// Twitch only adds the stream when an ad is already over, so there has to be
 /// more to not run out in between. New playlists have about this many.
 constexpr size_t START_SEGMENTS_AD = 4;
@@ -45,10 +46,12 @@ int pollDelayMs(const HlsMediaPlaylist &playlist)
 
 namespace chatterino {
 
-HlsSource::HlsSource(QUrl playlistUrl, bool viaProxy, QObject *parent)
+HlsSource::HlsSource(QUrl playlistUrl, bool viaProxy, bool lowLatency,
+                     QObject *parent)
     : QObject(parent)
     , playlistUrl_(std::move(playlistUrl))
     , viaProxy_(viaProxy)
+    , lowLatency_(lowLatency)
 {
     this->pollTimer_.setSingleShot(true);
     QObject::connect(&this->pollTimer_, &QTimer::timeout, this,
@@ -105,8 +108,17 @@ void HlsSource::handlePlaylist(const HlsMediaPlaylist &playlist)
     if (!segments.empty())
     {
         const auto nComplete = segments.size() - playlist.nPrefetch;
-        const auto nStart =
-            segments.back().isAd ? START_SEGMENTS_AD : START_SEGMENTS;
+        auto nStart = START_SEGMENTS;
+        if (segments.back().isAd)
+        {
+            nStart = START_SEGMENTS_AD;
+        }
+        else if (this->lowLatency_ && playlist.nPrefetch > 0)
+        {
+            // Without the segments that are still being created, the next one
+            // would come too late.
+            nStart = START_SEGMENTS_LOW_LATENCY;
+        }
         const auto liveSequence =
             segments[nComplete - std::min(nComplete, nStart)].sequence;
 

@@ -8,6 +8,8 @@
 #include "player/FrameSink.hpp"
 #include "player/PlaybackSession.hpp"
 
+#include <algorithm>
+
 namespace {
 
 using namespace std::chrono_literals;
@@ -21,6 +23,12 @@ constexpr double MIN_BUFFERED_SECONDS = 0.25;
 constexpr double RESUME_BUFFERED_SECONDS = 2.0;
 /// Normally, there are about 4 seconds. This gets more with every hiccup.
 constexpr double MAX_BUFFERED_SECONDS = 14.0;
+/// satorino: For low latency. There are normally up to two segments, which are
+/// 2 seconds long on most streams.
+constexpr double MAX_BUFFERED_SECONDS_LOW_LATENCY = 5.5;
+constexpr double MAX_BUFFERED_SEGMENTS_LOW_LATENCY = 2.75;
+/// Going back to live shouldn't happen all the time if it doesn't help
+constexpr auto LOW_LATENCY_CATCH_UP_AFTER = 20s;
 
 /// If nothing was played for this long (even though it could), it's stuck
 constexpr auto STUCK_TIMEOUT = 8s;
@@ -31,12 +39,13 @@ namespace chatterino {
 
 StreamPipeline::StreamPipeline(HlsVariant variant,
                                std::shared_ptr<FrameSink> frames,
-                               bool hideAds, QObject *parent)
+                               Options options, QObject *parent)
     : QObject(parent)
     , variant_(std::move(variant))
-    , hideAds_(hideAds)
+    , options_(options)
     , frames_(std::move(frames))
-    , source_(this->variant_.url, this->variant_.viaProxy)
+    , source_(this->variant_.url, this->variant_.viaProxy,
+              this->options_.lowLatency)
 {
     QObject::connect(&this->source_, &HlsSource::segmentLoaded, this,
                      &StreamPipeline::handleSegment);
@@ -71,6 +80,7 @@ void StreamPipeline::activate()
 {
     this->active_ = true;
     this->sinceProgress_.start();
+    this->sinceActivated_.start();
     this->checkTimer_.start();
     if (!this->parts_.empty() && this->parts_.front().ready)
     {
@@ -90,8 +100,8 @@ void StreamPipeline::setVolume(int volume, bool muted)
 
 void StreamPipeline::applyVolume(const Part &part) const
 {
-    part.session->setVolume(this->volume_,
-                            this->muted_ || (part.isAd && this->hideAds_));
+    part.session->setVolume(
+        this->volume_, this->muted_ || (part.isAd && this->options_.hideAds));
 }
 
 const HlsVariant &StreamPipeline::variant() const
@@ -117,7 +127,7 @@ bool StreamPipeline::isAd() const
 
 bool StreamPipeline::isHiddenAd() const
 {
-    return this->hideAds_ && this->isAd();
+    return this->options_.hideAds && this->isAd();
 }
 
 double StreamPipeline::buffered() const
@@ -154,6 +164,7 @@ void StreamPipeline::handleSegment(const HlsSegment &segment,
         this->parts_.back().session->append(header, 0);
     }
     this->parts_.back().session->append(data, segment.duration);
+    this->segmentDuration_ = segment.duration;
 }
 
 void StreamPipeline::correctDuration(int64_t sequence, double difference)
@@ -291,6 +302,7 @@ void StreamPipeline::check()
     else if (!canPlay && !this->stalled_)
     {
         qCDebug(chatterinoPlayer) << "Stalled";
+        this->ranOut_ = true;
         session.pause();
         this->setStalled(true);
     }
@@ -307,10 +319,25 @@ void StreamPipeline::check()
         return;
     }
 
-    if (this->buffered() > MAX_BUFFERED_SECONDS)
+    if (this->buffered() > this->maxBuffered())
     {
         Q_EMIT this->tooFarBehind();
     }
+}
+
+double StreamPipeline::maxBuffered() const
+{
+    // The delay only grows if it ran out. More is loaded for ads, see
+    // HlsSource.
+    if (!this->options_.lowLatency || !this->ranOut_ || this->isAd() ||
+        std::chrono::milliseconds(this->sinceActivated_.elapsed()) <
+            LOW_LATENCY_CATCH_UP_AFTER)
+    {
+        return MAX_BUFFERED_SECONDS;
+    }
+    return std::clamp(
+        this->segmentDuration_ * MAX_BUFFERED_SEGMENTS_LOW_LATENCY,
+        MAX_BUFFERED_SECONDS_LOW_LATENCY, MAX_BUFFERED_SECONDS);
 }
 
 void StreamPipeline::setStalled(bool stalled)
