@@ -38,6 +38,7 @@ constexpr auto LOWER_QUALITY_FOR = 5min;
 /// satorino: Try to find a recording again after this
 constexpr auto RECORDING_RETRY = 60s;
 constexpr auto REFRESH_LIVE_INTERVAL = 10s;
+constexpr auto SETTINGS_DELAY = 1500ms;
 
 }  // namespace
 
@@ -79,6 +80,34 @@ StreamPlayer::StreamPlayer(std::shared_ptr<const PlayerChannel> channel,
     this->refreshTimer_.setInterval(REFRESH_LIVE_INTERVAL);
     QObject::connect(&this->refreshTimer_, &QTimer::timeout, this,
                      &StreamPlayer::refreshLive);
+
+    if (this->channel_->platform() == PlayerChannel::Platform::Twitch)
+    {
+        this->settingsTimer_.setSingleShot(true);
+        this->settingsTimer_.setInterval(SETTINGS_DELAY);
+        QObject::connect(&this->settingsTimer_, &QTimer::timeout, this,
+                         &StreamPlayer::reloadForAds);
+        getSettings()->satorinoPlayerBlockAds.connect(
+            [this] {
+                this->settingsTimer_.start();
+            },
+            this->settingsConnections_, false);
+        getSettings()->satorinoPlayerProxy.connect(
+            [this] {
+                this->settingsTimer_.start();
+            },
+            this->settingsConnections_, false);
+        getSettings()->satorinoPlayerAdRecording.connect(
+            [this] {
+                if (this->isHiddenAd())
+                {
+                    this->sinceRecordingFailed_.invalidate();
+                    this->blockAds(*this->active_);
+                    Q_EMIT this->changed();
+                }
+            },
+            this->settingsConnections_, false);
+    }
 }
 
 StreamPlayer::~StreamPlayer() = default;
@@ -169,6 +198,24 @@ bool StreamPlayer::isAd() const
 bool StreamPlayer::isHiddenAd() const
 {
     return this->active_ && this->active_->isHiddenAd();
+}
+
+QString StreamPlayer::hiddenAdReason() const
+{
+    if (!getSettings()->satorinoPlayerAdRecording)
+    {
+        return u"Playing the recording during ads is turned off"_s;
+    }
+    if (this->findingRecording_ ||
+        (this->pending_ && this->pending_->isRecording()))
+    {
+        return u"Switching to the recording..."_s;
+    }
+    if (this->sinceRecordingFailed_.isValid())
+    {
+        return u"There's no recording that can be played"_s;
+    }
+    return u"The stream continues after the ads"_s;
 }
 
 bool StreamPlayer::isBlockingAd() const
@@ -534,8 +581,10 @@ void StreamPlayer::blockAds(const StreamPipeline &pipeline)
                 qCDebug(chatterinoPlayer)
                     << "No recording for" << this->channel_->getName();
                 this->sinceRecordingFailed_.start();
+                Q_EMIT this->changed();
                 return;
             }
+            this->sinceRecordingFailed_.invalidate();
             const auto picked = *variant;
             this->recordingVariants_ = *std::move(result);
             this->startPipeline(picked, true);
@@ -552,6 +601,7 @@ void StreamPlayer::recordingFailed()
         if (this->active_)
         {
             // it can still go back to live
+            Q_EMIT this->changed();
             return;
         }
     }
@@ -575,6 +625,22 @@ void StreamPlayer::recordingFailed()
         return;
     }
     this->updateQuality();
+}
+
+void StreamPlayer::reloadForAds()
+{
+    if (!this->active_ && !this->pending_)
+    {
+        // it's used the next time the stream is loaded
+        return;
+    }
+    if (this->state_ == State::Paused || this->state_ == State::Stopped)
+    {
+        return;
+    }
+    this->stop();
+    this->variants_.clear();
+    this->find();
 }
 
 void StreamPlayer::refreshLive()

@@ -15,6 +15,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
+#include <QStringBuilder>
 
 #include <chrono>
 
@@ -96,6 +97,37 @@ std::optional<QNetworkProxy> parsePlayerProxy(const QString &address)
     return std::nullopt;
 }
 
+std::optional<QUrl> parsePlaylistServer(const QString &address)
+{
+    QUrl url(address.trimmed());
+    if (!url.isValid() || url.scheme() != u"https" || url.host().isEmpty())
+    {
+        return std::nullopt;
+    }
+    url.setQuery(QString());
+    url.setFragment(QString());
+    return url;
+}
+
+QUrl makePlaylistServerUrl(const QUrl &server, const QString &login,
+                           const QString &query)
+{
+    auto base = server.toString(QUrl::FullyEncoded);
+    while (base.endsWith(u'/'))
+    {
+        base.chop(1);
+    }
+    // the parameters are a part of the path
+    const auto path = QUrl::toPercentEncoding(login % u".m3u8?" % query);
+    return QUrl(base % u"/playlist/" % QString::fromLatin1(path),
+                QUrl::StrictMode);
+}
+
+std::optional<QUrl> playerPlaylistServer()
+{
+    return parsePlaylistServer(proxyAddress());
+}
+
 bool shouldUsePlayerProxy()
 {
     if (!getSettings()->satorinoPlayerBlockAds)
@@ -103,7 +135,7 @@ bool shouldUsePlayerProxy()
         return false;
     }
     const auto address = proxyAddress();
-    if (!parsePlayerProxy(address))
+    if (!parsePlayerProxy(address) && !parsePlaylistServer(address))
     {
         return false;
     }
@@ -156,7 +188,8 @@ void requestPlaylist(const QUrl &url, QObject *caller, int timeoutMs,
             const NetworkResult result(
                 reply->error(),
                 reply->attribute(QNetworkRequest::HttpStatusCodeAttribute),
-                reply->readAll());
+                // it's closed after a timeout
+                reply->isOpen() ? reply->readAll() : QByteArray());
             if (reply->error() == QNetworkReply::NoError)
             {
                 onSuccess(result);

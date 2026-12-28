@@ -10,6 +10,7 @@
 #include "player/PlayerOptions.hpp"
 #include "player/StreamFinder.hpp"
 
+#include <pajlada/signals/signalholder.hpp>
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSize>
@@ -69,6 +70,8 @@ public:
     bool isAd() const;
     /// satorino: There's an ad that can't be avoided, so it's muted and covered
     bool isHiddenAd() const;
+    /// satorino: Why the ad is shown as covered instead of the recording
+    QString hiddenAdReason() const;
     /// satorino: Playing the recording because the live stream has ads
     bool isBlockingAd() const;
 
@@ -103,6 +106,8 @@ private:
     /// satorino: Plays the recording until the ads are over
     void blockAds(const StreamPipeline &pipeline);
     void recordingFailed();
+    /// Loads the stream again if the settings for ads were changed
+    void reloadForAds();
     /// Loads the live stream again if it can't be checked for ads anymore
     void refreshLive();
     void goBackToLive();
@@ -148,6 +153,9 @@ private:
     HlsVariant adVariant_;
     AdWatcher adWatcher_;
     QTimer refreshTimer_;
+    /// The address of the proxy changes with every key while typing it
+    QTimer settingsTimer_;
+    pajlada::Signals::SignalHolder settingsConnections_;
 };
 
 }  // namespace chatterino

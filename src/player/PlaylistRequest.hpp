@@ -20,6 +20,17 @@ namespace chatterino {
 /// "socks5://host:port".
 std::optional<QNetworkProxy> parsePlayerProxy(const QString &address);
 
+/// Parses "https://host", a server that loads the playlist by itself and returns
+/// it (the TTV.LOL API, for example luminous-ttv).
+std::optional<QUrl> parsePlaylistServer(const QString &address);
+
+/// @param query The parameters for Twitch, without an access token
+QUrl makePlaylistServerUrl(const QUrl &server, const QString &login,
+                           const QString &query);
+
+/// The user's server, if that's what they use as the proxy
+std::optional<QUrl> playerPlaylistServer();
+
 /// Whether new Twitch streams should be loaded through the user's proxy
 bool shouldUsePlayerProxy();
 

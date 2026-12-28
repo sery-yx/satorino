@@ -250,7 +250,7 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("Block ads on Twitch streams",
                             getSettings()->satorinoPlayerBlockAds)
         ->setTooltip("Ads that can't be avoided with the options below are "
-                     "muted and covered. Applies when a stream is loaded.")
+                     "muted and covered.")
         ->addKeywords({"ad", "ads", "adblock", "player", "watch", "video"})
         ->addTo(layout);
     SettingWidget::checkbox("Play the recording during ads",
@@ -263,12 +263,17 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
         ->addTo(layout);
     SettingWidget::lineEdit("Your own proxy",
                             getSettings()->satorinoPlayerProxy,
-                            "http://user:password@host:port")
+                            "https://playlist-server or http://host:port")
         ->setTooltip("Optional. Only helps if the proxy is in a country where "
                      "Twitch shows no ads. Only the playlists of Twitch "
-                     "streams go through it, not the video. HTTP and SOCKS5 "
-                     "(socks5://host:port) work. If it can't be reached, "
-                     "streams load without it.")
+                     "streams go through it, not the video.\n\n"
+                     "https://host: playlist servers like the ones for TTV LOL "
+                     "PRO v1. They don't get your login, so subscriptions "
+                     "don't count.\n"
+                     "http://user:password@host:port or socks5://host:port: "
+                     "regular proxies.\n\n"
+                     "The player shows \"(proxy)\" while it's used. If it "
+                     "can't be reached, streams load without it.")
         ->addKeywords({"ad", "ads", "adblock", "player", "proxy", "socks"})
         ->conditionallyEnabledBy(getSettings()->satorinoPlayerBlockAds)
         ->addTo(layout);

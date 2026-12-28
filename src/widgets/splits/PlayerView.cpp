@@ -768,7 +768,7 @@ std::pair<QString, QString> PlayerView::statusText() const
     // satorino
     if (this->player_->isHiddenAd())
     {
-        return {u"Ad break"_s, u"The stream continues after the ads"_s};
+        return {u"Ad break"_s, this->player_->hiddenAdReason()};
     }
 
     switch (this->player_->state())

@@ -32,6 +32,23 @@ TEST(PlaylistRequest, ParseProxy)
     EXPECT_EQ(socks->port(), 1080);
 }
 
+TEST(PlaylistRequest, PlaylistServer)
+{
+    const auto server = parsePlaylistServer(u" https://example.com/ "_s);
+    ASSERT_TRUE(server.has_value());
+    EXPECT_EQ(
+        makePlaylistServerUrl(*server, u"forsen"_s, u"a=true&p=1"_s)
+            .toEncoded(),
+        QByteArray("https://example.com/playlist/"
+                   "forsen.m3u8%3Fa%3Dtrue%26p%3D1"));
+
+    // that's a server and not an HTTP proxy
+    EXPECT_FALSE(parsePlayerProxy(u"https://example.com"_s).has_value());
+    EXPECT_FALSE(parsePlaylistServer(u"example.com:80"_s).has_value());
+    EXPECT_FALSE(parsePlaylistServer(u"http://example.com"_s).has_value());
+    EXPECT_FALSE(parsePlaylistServer(u"https://"_s).has_value());
+}
+
 TEST(PlaylistRequest, ParseInvalidProxy)
 {
     EXPECT_FALSE(parsePlayerProxy(u""_s).has_value());

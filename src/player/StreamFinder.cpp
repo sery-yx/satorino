@@ -80,8 +80,25 @@ void loadVariants(const QUrl &url, QObject *caller, Callback callback,
         });
 }
 
+QUrlQuery makeTwitchQuery()
+{
+    QUrlQuery query;
+    query.addQueryItem(u"allow_source"_s, u"true"_s);
+    query.addQueryItem(u"allow_audio_only"_s, u"true"_s);
+    // adds segments that are still being created, which lowers the delay
+    query.addQueryItem(u"fast_bread"_s, u"true"_s);
+    query.addQueryItem(u"player_backend"_s, u"mediaplayer"_s);
+    query.addQueryItem(u"playlist_include_framerate"_s, u"true"_s);
+    query.addQueryItem(u"supported_codecs"_s, u"h264"_s);
+    query.addQueryItem(u"platform"_s, u"web"_s);
+    query.addQueryItem(
+        u"p"_s,
+        QString::number(QRandomGenerator::global()->bounded(1'000'000)));
+    return query;
+}
+
 /// satorino: Loads it through the user's proxy if there's one that works
-void loadTwitchStream(const QUrl &url, QObject *caller,
+void loadTwitchStream(const QString &login, const QUrl &url, QObject *caller,
                       const Callback &callback)
 {
     auto parseError = [](const NetworkResult &result) {
@@ -94,10 +111,18 @@ void loadTwitchStream(const QUrl &url, QObject *caller,
         return;
     }
 
+    // these servers use their own access token, so they never get the user's
+    const auto server = playerPlaylistServer();
     loadVariants(
-        url, caller,
-        [url, caller, callback, parseError](StreamResult result) {
-            if (result || result.error().kind == StreamError::Kind::Offline)
+        server ? makePlaylistServerUrl(
+                     *server, login,
+                     makeTwitchQuery().toString(QUrl::FullyEncoded))
+               : url,
+        caller,
+        [url, caller, callback, parseError,
+         isServer = server.has_value()](StreamResult result) {
+            if (result || (!isServer &&
+                           result.error().kind == StreamError::Kind::Offline))
             {
                 callback(std::move(result));
                 return;
@@ -118,18 +143,7 @@ QUrl makeTwitchUrl(const QString &path, const QString &token,
         return QString::fromLatin1(QUrl::toPercentEncoding(value));
     };
 
-    QUrlQuery query;
-    query.addQueryItem(u"allow_source"_s, u"true"_s);
-    query.addQueryItem(u"allow_audio_only"_s, u"true"_s);
-    // adds segments that are still being created, which lowers the delay
-    query.addQueryItem(u"fast_bread"_s, u"true"_s);
-    query.addQueryItem(u"player_backend"_s, u"mediaplayer"_s);
-    query.addQueryItem(u"playlist_include_framerate"_s, u"true"_s);
-    query.addQueryItem(u"supported_codecs"_s, u"h264"_s);
-    query.addQueryItem(u"platform"_s, u"web"_s);
-    query.addQueryItem(
-        u"p"_s,
-        QString::number(QRandomGenerator::global()->bounded(1'000'000)));
+    auto query = makeTwitchQuery();
     query.addQueryItem(u"sig"_s, encode(signature));
     query.addQueryItem(u"token"_s, encode(token));
 
@@ -156,7 +170,8 @@ void findTwitchStream(const QString &login, const QString &oauthToken,
                 callback(makeUnexpected(missingError()));
                 return;
             }
-            loadTwitchStream(makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
+            loadTwitchStream(login,
+                             makeTwitchUrl(u"api/v2/channel/hls/"_s + login,
                                            access->value, access->signature),
                              guard.data(), callback);
         },
@@ -203,18 +218,11 @@ void findTwitchRecording(const QString &login, const QString &oauthToken,
                         result.formatError()));
                 });
         },
-        [login, oauthToken, guard, callback](const QString &error) {
-            if (guard.isNull())
+        [guard, callback](const QString &error) {
+            if (!guard.isNull())
             {
-                return;
+                callback(makeUnexpected(otherError(error)));
             }
-            if (!oauthToken.isEmpty())
-            {
-                // like in findTwitchStream
-                findTwitchRecording(login, {}, guard.data(), callback);
-                return;
-            }
-            callback(makeUnexpected(otherError(error)));
         });
 }
 
@@ -281,9 +289,24 @@ void findRecording(const PlayerChannel &channel, QObject *caller,
         callback(makeUnexpected(otherError(u"Only for Twitch"_s)));
         return;
     }
-    findTwitchRecording(channel.getName(),
-                        MoltorinoAuth::resolveCurrentUserToken().token, caller,
-                        callback);
+
+    // Most recordings are public. The login is only needed for the ones that
+    // are for subscribers.
+    const auto login = channel.getName();
+    findTwitchRecording(
+        login, {}, caller, [login, caller, callback](StreamResult result) {
+            const auto token = MoltorinoAuth::resolveCurrentUserToken().token;
+            if (result || token.isEmpty())
+            {
+                callback(std::move(result));
+                return;
+            }
+            qCDebug(chatterinoPlayer)
+                << "Can't watch the recording without a login:"
+                << result.error().message;
+            // the caller still exists if this is called
+            findTwitchRecording(login, token, caller, callback);
+        });
 }
 
 StreamError parseTwitchStreamError(int status, const QByteArray &body)
