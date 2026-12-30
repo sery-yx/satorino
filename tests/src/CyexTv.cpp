@@ -47,6 +47,7 @@
 #include "singletons/WindowManager.hpp"
 #include "Test.hpp"
 #include "util/BoostJsonWrap.hpp"
+#include "util/SatorinoReload.hpp"
 #include "util/VectorMessageSink.hpp"
 
 #include <boost/json/parse.hpp>
@@ -861,6 +862,26 @@ TEST_F(CyexTvMessages, Emotes)
               (QStringList{u"KEKW"_s, u"(cyex)"_s}));
 }
 
+TEST_F(CyexTvMessages, UsableEmotes)
+{
+    this->app.cyexTv.setGlobalEmotes(makeSet(u"2"_s, {u"(cyex)"_s}));
+    const EmoteName channelEmote{u"KEKW"_s};
+    const EmoteName globalEmote{u"(cyex)"_s};
+
+    const auto inChannel = CyexTv::usableEmotes(this->channel.get());
+    EXPECT_TRUE(inChannel.channel->contains(channelEmote));
+    EXPECT_TRUE(inChannel.global->contains(globalEmote));
+
+    const Channel whispers(u"/whispers"_s, Channel::Type::TwitchWhispers);
+    const auto inWhispers = CyexTv::usableEmotes(&whispers);
+    EXPECT_TRUE(inWhispers.channel->empty());
+    EXPECT_TRUE(inWhispers.global->contains(globalEmote));
+
+    const Channel other(u"other"_s, Channel::Type::Misc);
+    EXPECT_TRUE(CyexTv::usableEmotes(&other).global->empty());
+    EXPECT_TRUE(CyexTv::usableEmotes(nullptr).global->empty());
+}
+
 TEST_F(CyexTvMessages, PersonalEmotes)
 {
     const std::vector<LookupUser> users{{USER, u"nerixyz"_s}};
@@ -1100,6 +1121,16 @@ TEST_F(CyexTvMessages, Paint)
     EXPECT_EQ(getNamePaint(u"nerixyz"_s, true), nullptr);
     EXPECT_EQ(getNamePaint(u"someone"_s, false), nullptr);
 
+    auto &hidden = getSettings()->hiddenSevenTVPaints;
+    hidden.append({.id = paint->id, .name = paint->name});
+    ASSERT_TRUE(waitFor([&] {
+        return getNamePaint(u"nerixyz"_s, false) == nullptr;
+    }));
+    hidden.removeAt(0);
+    ASSERT_TRUE(waitFor([&] {
+        return getNamePaint(u"nerixyz"_s, false) == paint;
+    }));
+
     getSettings()->displaySevenTVPaints = false;
     EXPECT_TRUE(namePaintsEnabled());
     EXPECT_EQ(getNamePaint(u"nerixyz"_s, false), paint);
@@ -1286,10 +1317,72 @@ TEST(CyexTvRequests, LoadsAndUpdatesAChannel)
     EXPECT_EQ(api.count(u"/channels/twitch/11148817"_s), 2);
     EXPECT_EQ(channel->countMessages(), 2);
 
+    // Reloading by hand always answers
+    app.cyexTv.reloadChannel(CHANNEL);
+    ASSERT_TRUE(waitFor([&] {
+        return channel->countMessages() == 3;
+    }));
+    EXPECT_EQ(channel->getLastMessage()->messageText,
+              u"cyex.tv channel emotes reloaded.");
+
+    // The combined message for all platforms also knows about it
+    QString result;
+    const auto reload = [&] {
+        result.clear();
+        {
+            satorino::ReloadScope scope(true, [&](const QString &text) {
+                result = text;
+            });
+            app.cyexTv.reloadChannel(CHANNEL);
+        }
+        return waitFor([&] {
+            return !result.isEmpty();
+        });
+    };
+    ASSERT_TRUE(reload());
+    EXPECT_EQ(result, u"all emotes and badges have been reloaded");
+    api.answers[u"/channels/twitch/11148817"_s] = {};
+    ASSERT_TRUE(reload());
+    EXPECT_EQ(result, u"Reload failed: cyex.tv");
+    EXPECT_EQ(channel->countMessages(), 3);
+
     app.cyexTv.leaveChannel(CHANNEL);
     EXPECT_NE(app.cyexTv.channelEmote(CHANNEL, EmoteNameView{u"Two"}), nullptr);
     app.cyexTv.leaveChannel(CHANNEL);
     EXPECT_EQ(app.cyexTv.channelEmote(CHANNEL, EmoteNameView{u"Two"}), nullptr);
+}
+
+TEST(CyexTvRequests, UpdatesAllChannelsWithTheSet)
+{
+    const PlatformId kick{Platform::Kick, u"5"_s};
+    FakeApi api;
+    for (const auto &path :
+         {u"/channels/twitch/11148817"_s, u"/channels/kick/5"_s})
+    {
+        api.answers[path] = json(R"({"active_set_id": "1"})");
+    }
+    api.answers[u"/sets/1"_s] = jsonSet(u"1"_s, {jsonEmote(u"One"_s)});
+    MockApplication app(api.endpoints());
+    auto channel = std::make_shared<Channel>(u"a"_s, Channel::Type::None);
+    const auto bothHave = [&](const QString &name) {
+        return app.cyexTv.channelEmote(CHANNEL, EmoteName{name}) !=
+                   nullptr &&
+               app.cyexTv.channelEmote(kick, EmoteName{name}) != nullptr;
+    };
+    app.cyexTv.joinChannel(CHANNEL, channel);
+    app.cyexTv.joinChannel(kick, channel);
+    ASSERT_TRUE(waitFor([&] {
+        return bothHave(u"One"_s);
+    }));
+
+    // The event only names one of them
+    api.answers[u"/sets/1"_s] = jsonSet(u"1"_s, {jsonEmote(u"Two"_s)});
+    app.cyexTv.handleEvent(u"set.emote_added"_s,
+                           {{u"topic"_s, u"channel:twitch:11148817"_s},
+                            {u"set_id"_s, u"1"_s}});
+    EXPECT_TRUE(waitFor([&] {
+        return bothHave(u"Two"_s);
+    }));
 }
 
 TEST(CyexTvRequests, FollowsChatters)
