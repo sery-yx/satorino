@@ -145,9 +145,6 @@ const std::vector<PlayerProxyPreset> &playerProxyPresets()
     // (*.cdn-perfprod.com) aren't, their owners want to be asked first:
     // https://wiki.cdn-perfprod.com/must-read/faq
     static const std::vector<PlayerProxyPreset> presets{
-        {u"Albania (twitch.nadeko.net)"_s, u"https://twitch.nadeko.net"_s},
-        {u"Albania 2 (twitch-al.nadeko.net)"_s,
-         u"https://twitch-al.nadeko.net"_s},
         {u"Kazakhstan (as.luminous.dev)"_s, u"https://as.luminous.dev"_s},
     };
     return presets;

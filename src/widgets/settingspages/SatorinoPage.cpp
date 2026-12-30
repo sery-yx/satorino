@@ -264,11 +264,11 @@ void SatorinoPage::initLayout(GeneralPageView &layout)
     proxies.emplace_back("Your own", PLAYER_PROXY_CUSTOM);
     SettingWidget::dropdown("Proxy", getSettings()->satorinoPlayerProxyChoice,
                             proxies)
-        ->setTooltip("Free servers run by volunteers, so they can be down or "
-                     "still show ads. If one doesn't help, try another.\n\n"
-                     "They see your IP address and which channel you watch, "
+        ->setTooltip("Luminous is a free server run by volunteers, so it can "
+                     "be down or still show ads.\n\n"
+                     "It sees your IP address and which channel you watch, "
                      "but never your login. The video doesn't go through "
-                     "them. Without a login, subscriptions don't count, so "
+                     "it. Without a login, subscriptions don't count, so "
                      "use None for channels you're subscribed to.\n\n"
                      "The player shows \"(proxy)\" while it's used. If it "
                      "can't be reached, streams load without it.")

@@ -1755,8 +1755,9 @@ the video. "Proxy" loads the playlists of Twitch streams from another country
 through are muted by `StreamPipeline` and covered by `PlayerView`, which also
 says if the proxy failed or didn't help.
 
-The choices are in `playerProxyPresets()`. An `https://` address is a server with
-the TTV.LOL API (luminous-ttv). It gets the channel name and the IP address, but
+The choices are in `playerProxyPresets()`. Luminous is the only one built in, the
+others were removed on request. A saved choice that was removed counts as None.
+An `https://` address is a server with the TTV.LOL API (luminous-ttv). It gets the channel name and the IP address, but
 never the user's login. "Your own" also takes HTTP and SOCKS5 proxies. The
 quality label shows "(proxy)" while one is used. If it fails, streams load
 without it for a minute.
