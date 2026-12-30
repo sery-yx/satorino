@@ -8,6 +8,7 @@
 #include "providers/cyextv/CyexTvEvents.hpp"
 #include "providers/cyextv/CyexTvLookup.hpp"
 #include "providers/cyextv/CyexTvNameFonts.hpp"
+#include "util/SatorinoReload.hpp"
 
 #include <boost/signals2/connection.hpp>
 #include <pajlada/signals/signal.hpp>
@@ -82,7 +83,7 @@ public:
         std::shared_ptr<const EmoteMap> global = EMPTY_EMOTE_MAP;
     };
     /// The emotes the current user can use in `channel`. This is empty if the
-    /// channel isn't from Twitch or Kick.
+    /// channel isn't from Twitch or Kick. In whispers, it's the global ones.
     static UsableEmotes usableEmotes(const Channel *channel);
     /// The ID of a Twitch or Kick channel
     static std::optional<PlatformId> channelId(const Channel *channel);
@@ -138,6 +139,9 @@ private:
         int joins = 0;
         std::weak_ptr<Channel> channel;
         bool loaded = false;
+        /// The user asked for it and gets a message once it's done
+        bool reloading = false;
+        satorino::ReloadTicket reloadTicket;
         cyextv::ChannelInfo info;
         cyextv::EmoteSet set;
         /// Only the answer to this request counts

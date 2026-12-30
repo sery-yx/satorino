@@ -17,6 +17,7 @@ namespace {
 constexpr auto COLLECT_TIME = 250ms;
 constexpr auto BATCH_SPACING = 500ms;
 constexpr auto LIFETIME = 10min;
+constexpr auto ANSWER_TIMEOUT = 1min;
 /// After that, a user is only looked up again once LIFETIME is over
 constexpr int MAX_FAILURES = 6;
 constexpr size_t MAX_WAITING = 10'000;
@@ -123,7 +124,11 @@ void LookupQueue::sendNext()
     }
 
     this->busy_ = true;
-    this->send_(batch, [this, batch](bool retry) {
+    const auto done = [this, batch, id = ++this->batch_](bool retry) {
+        if (!this->busy_ || id != this->batch_)
+        {
+            return;
+        }
         this->busy_ = false;
         auto delay = std::chrono::milliseconds(BATCH_SPACING);
         if (!retry)
@@ -156,7 +161,12 @@ void LookupQueue::sendNext()
             }
         }
         this->schedule(delay);
+    };
+    // Cancelled requests never answer
+    QTimer::singleShot(ANSWER_TIMEOUT, this, [done] {
+        done(true);
     });
+    this->send_(batch, done);
 }
 
 }  // namespace chatterino::cyextv

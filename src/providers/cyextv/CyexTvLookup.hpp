@@ -55,6 +55,8 @@ private:
     Send send_;
     QTimer timer_;
     bool busy_ = false;
+    /// Only the first answer to this batch counts
+    int batch_ = 0;
     int failures_ = 0;
 
     std::mutex mutex_;
