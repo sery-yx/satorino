@@ -28,6 +28,7 @@
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/bttv/BttvLiveUpdates.hpp"
 #include "providers/bttv/liveupdates/BttvLiveUpdateMessages.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzBadges.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
@@ -936,6 +937,11 @@ TwitchChannel::~TwitchChannel()
     {
         getApp()->getSeventvEventAPI()->unsubscribeTwitchChannel(
             this->roomId());
+    }
+
+    if (auto *cyexTv = getApp()->getCyexTv())
+    {
+        cyexTv->leaveChannel({cyextv::Platform::Twitch, this->roomId()});
     }
 
     this->destroyed.invoke();
@@ -2799,6 +2805,12 @@ void TwitchChannel::setRoomId(const QString &id)
 {
     if (*this->roomID_.accessConst() != id)
     {
+        if (auto *cyexTv = getApp()->getCyexTv())
+        {
+            cyexTv->leaveChannel({cyextv::Platform::Twitch, this->roomId()});
+            cyexTv->joinChannel({cyextv::Platform::Twitch, id},
+                                this->weak_from_this());
+        }
         *this->roomID_.access() = id;
         ++this->twitchPopupEmotesGeneration_;
         // This is intended for tests and benchmarks. See comment in constructor.

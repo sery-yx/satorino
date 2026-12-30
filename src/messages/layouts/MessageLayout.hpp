@@ -127,7 +127,6 @@ private:
     std::unique_ptr<MessageLayoutContainer> container_;
     // satorino: layout owns the late element just like the local prefix.
     unsigned sevenTVRevision_ = 0;
-    std::shared_ptr<const cyextv::Pending> pendingBadge_;
     std::optional<QColor> localFlagBackground_;
     std::optional<QColor>
         nativeFlagBackground_;  // satorino: higher than ordinary/local highlights

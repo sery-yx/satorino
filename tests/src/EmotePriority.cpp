@@ -13,11 +13,14 @@ TEST(EmotePriority, RepairsIncompleteOrInvalidSettings)
 {
     using enum EmoteProvider;
     EXPECT_EQ(parseEmotePriority({}),
-              (EmotePriority{SevenTV, Bttv, Ffz, Twitch}));
+              (EmotePriority{SevenTV, CyexTv, Bttv, Ffz, Twitch}));
+    // Orders from before cyex.tv was added keep what they had
     EXPECT_EQ(parseEmotePriority({"Twitch", "FFZ", "BTTV", "7TV"}),
-              (EmotePriority{Twitch, Ffz, Bttv, SevenTV}));
+              (EmotePriority{Twitch, Ffz, Bttv, SevenTV, CyexTv}));
+    EXPECT_EQ(parseEmotePriority({"cyex.tv", "7TV"}),
+              (EmotePriority{CyexTv, SevenTV, Bttv, Ffz, Twitch}));
     EXPECT_EQ(parseEmotePriority({"7TV", "invalid", "7TV", "BTTV"}),
-              (EmotePriority{SevenTV, Bttv, Ffz, Twitch}));
+              (EmotePriority{SevenTV, Bttv, CyexTv, Ffz, Twitch}));
 }
 
 TEST(EmotePriority, SelectsFirstAvailableProviderIncludingTwitch)

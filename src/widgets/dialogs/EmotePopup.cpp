@@ -17,6 +17,7 @@
 #include "messages/MessageBuilder.hpp"
 #include "messages/MessageElement.hpp"
 #include "providers/bttv/BttvEmotes.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
 #include "providers/kick/KickAccount.hpp"
@@ -1169,6 +1170,18 @@ void EmotePopup::reloadEmotes()
                          *getApp()->getSeventvEmotes()->globalEmotes(), "7TV");
     }
 
+    const auto cyexTv = CyexTv::usableEmotes(this->channel_.get());
+    const auto addCyexTvEmotes = [](Channel &channel, const EmoteMap &emotes,
+                                    const QString &title) {
+        if (!emotes.empty())
+        {
+            addEmotes(channel, emotes, title);
+        }
+    };
+    addCyexTvEmotes(*channelChannel, *cyexTv.channel, "cyex.tv");
+    addCyexTvEmotes(*subChannel, *cyexTv.personal, "cyex.tv (Personal)");
+    addCyexTvEmotes(*globalChannel, *cyexTv.global, "cyex.tv");
+
     this->favouriteEmotes_.clear();
     const auto &emoteNames = getSettings()->favouriteEmotes;
     for (const auto &emoteName : emoteNames.getValue())
@@ -1290,6 +1303,19 @@ void EmotePopup::filterTwitchEmotes(std::shared_ptr<Channel> searchChannel,
                              searchWord, tags);
         }
     }
+
+    const auto addCyexTvEmotes = [&](const EmoteMap &emotes,
+                                     const QString &title) {
+        const auto filtered = filterEmoteMap(searchWord, tags, emotes);
+        if (!filtered.empty())
+        {
+            addEmotes(*searchChannel, filtered, title);
+        }
+    };
+    const auto cyexTv = CyexTv::usableEmotes(this->channel_.get());
+    addCyexTvEmotes(*cyexTv.global, "cyex.tv (Global)");
+    addCyexTvEmotes(*cyexTv.channel, "cyex.tv (Channel)");
+    addCyexTvEmotes(*cyexTv.personal, "cyex.tv (Personal)");
 
     if (this->twitchChannel_ == nullptr)
     {
@@ -1430,6 +1456,15 @@ std::optional<EmotePtr> EmotePopup::findEmote(const EmoteName &name)
         }
     }
 
+    const auto cyexTv = CyexTv::usableEmotes(this->channel_.get());
+    for (const auto &emotes : {cyexTv.personal, cyexTv.channel})
+    {
+        if (auto emote = findEmoteByName(name, *emotes))
+        {
+            return emote;
+        }
+    }
+
     auto emote = getApp()->getFfzEmotes()->emote(name);
     if (emote)
     {
@@ -1448,7 +1483,7 @@ std::optional<EmotePtr> EmotePopup::findEmote(const EmoteName &name)
         return emote;
     }
 
-    return std::nullopt;
+    return findEmoteByName(name, *cyexTv.global);
 }
 
 void EmotePopup::saveBounds() const

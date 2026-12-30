@@ -762,6 +762,33 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->addKeywords({"seventv"})
         ->addTo(layout);
 
+    SettingWidget::checkbox("Show cyex.tv global emotes",
+                            s.enableCyexTvGlobalEmotes)
+        ->addTo(layout);
+    SettingWidget::checkbox("Show cyex.tv channel emotes",
+                            s.enableCyexTvChannelEmotes)
+        ->addTo(layout);
+    SettingWidget::checkbox("Show cyex.tv personal emotes",
+                            s.enableCyexTvPersonalEmotes)
+        ->setTooltip("Emotes that chatters can use in every channel that "
+                     "allows them, including the ones they earned in events.")
+        ->addTo(layout);
+    SettingWidget::checkbox("Show cyex.tv emote modifiers",
+                            s.enableCyexTvModifiers)
+        ->addKeywords({"wide", "tall", "flip", "small", "ghost", "over",
+                       "overlay", "spin", "shake", "rainbow"})
+        ->setTooltip(
+            "Chatters can change any emote by adding up to three codes, e.g. "
+            "Name+w+f.\nw: wide, t: tall, sm: small, f: flip, fv: flip "
+            "vertically, g: ghost,\no: over the previous emote, s: spin, sh: "
+            "shake, rb: rainbow.\nChannels can turn modifiers off.")
+        ->addTo(layout);
+    SettingWidget::checkbox("Enable cyex.tv live updates",
+                            s.enableCyexTvLiveUpdates)
+        ->setTooltip("When enabled, emotes and your own cosmetics get updated "
+                     "automatically (no reload required).")
+        ->addTo(layout);
+
     layout.addTitle("Streamer Mode");
     layout.addDescription(
         "satorino can automatically change behavior if it detects that any "
@@ -1246,8 +1273,13 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->setTooltip(
             "Badges for Moltorino supporters, top donors, and developers")
         ->addTo(layout);
-    SettingWidget::checkbox("Cyex", s.showBadgesCyexTv)
-        ->setTooltip("Look up Twitch user IDs in batches for cyex.tv badges.")
+    SettingWidget::checkbox("cyex deck", s.showBadgesCyexDeck)
+        ->addKeywords({"cyex", "cyexdeck"})
+        ->setTooltip("Badges that Twitch users got in cyex deck")
+        ->addTo(layout);
+    SettingWidget::checkbox("cyex.tv", s.showBadgesCyexTv)
+        ->addKeywords({"cyex", "cyextv"})
+        ->setTooltip("Badges that users picked on cyex.tv")
         ->addTo(layout);
     SettingWidget::checkbox("Moddex", s.showBadgesModdex)
         ->setTooltip("Badges from moddex.tv, updated as soon as someone "
@@ -1268,6 +1300,10 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->addTo(layout);
 
     SettingWidget::checkbox("Animate 7TV badges", s.animateSevenTVBadges)
+        ->addTo(layout);
+    SettingWidget::checkbox("Animate cyex deck badges", s.animateCyexDeckBadges)
+        ->addTo(layout);
+    SettingWidget::checkbox("Animate cyex.tv badges", s.animateCyexTvBadges)
         ->addTo(layout);
 
     layout.addSubtitle("Overlay");
@@ -1450,6 +1486,12 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("Show 7TV Animated Profile Picture",
                             s.displaySevenTVAnimatedProfile)
         ->addTo(layout);
+    SettingWidget::checkbox("Show cyex.tv animated avatars",
+                            s.displayCyexTvAvatars)
+        ->addKeywords({"profile picture"})
+        ->setTooltip("Shows the avatar that the user picked on cyex.tv in "
+                     "their user card. This includes still avatars.")
+        ->addTo(layout);
     SettingWidget::checkbox("Load AVIF images", s.allowAvifImages)
         ->setTooltip(
             "When enabled and an AVIF decoder is found, AVIF images will be "
@@ -1531,7 +1573,24 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         s.displaySevenTVPaints.connect(cb, false);
         s.displaySevenTVPaintShadows.connect(cb, false);
         s.largeSevenTVPaintShadows.connect(cb, false);
+        s.displayCyexTvPaints.connect(cb, false);
+        s.preferredPlatform.connect(cb, false);
     }
+    SettingWidget::checkbox("Display cyex.tv name paints",
+                            s.displayCyexTvPaints)
+        ->setTooltip("The options for 7TV paint shadows apply here as well.")
+        ->addTo(layout);
+    SettingWidget::checkbox("Display cyex.tv name fonts",
+                            s.displayCyexTvNameFonts)
+        ->setTooltip("Shows names in the font that the user picked on cyex.tv")
+        ->addTo(layout);
+    SettingWidget::dropdown("Preferred platform", s.preferredPlatform)
+        ->addKeywords({"priority", "7tv", "cyex.tv", "name paints", "avatars",
+                       "profile picture"})
+        ->setTooltip("Which one to show if a user has a name paint or avatar "
+                     "on both 7TV and cyex.tv. The order of emotes is under "
+                     "satorino > Emote priority.")
+        ->addTo(layout);
 
     SettingWidget::checkbox("Lowercase domains (anti-phishing)",
                             s.lowercaseDomains)

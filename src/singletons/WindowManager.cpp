@@ -204,6 +204,7 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->updateWordTypeMaskListener.add(settings.showBadgesHomiesSupporter);
     this->updateWordTypeMaskListener.add(settings.showBadgesHomiesCustom);
     this->updateWordTypeMaskListener.add(settings.showBadgesMoltorino);
+    this->updateWordTypeMaskListener.add(settings.showBadgesCyexDeck);
     this->updateWordTypeMaskListener.add(settings.showBadgesCyexTv);
     this->updateWordTypeMaskListener.add(settings.showBadgesModdex);
     this->updateWordTypeMaskListener.add(settings.showBadgesSatorino);
@@ -228,6 +229,10 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->forceLayoutChannelViewsListener.add(settings.emoteScale);
     this->forceLayoutChannelViewsListener.add(settings.gigantifiedEmoteScale);
     this->forceLayoutChannelViewsListener.add(settings.twitchGifScale);
+    this->forceLayoutChannelViewsListener.add(settings.displayCyexTvNameFonts);
+    // Emotes with moving modifiers are only in the buffer of a message while
+    // they don't move
+    this->forceLayoutChannelViewsListener.add(settings.animateEmotes);
     this->forceLayoutChannelViewsListener.add(settings.enableEmoteModifiers);
     this->forceLayoutChannelViewsListener.add(settings.disabledEmoteModifiers);
     this->forceLayoutChannelViewsListener.add(
@@ -391,6 +396,7 @@ void WindowManager::updateWordTypeMask()
                   ? MEF::BadgeHomiesCustom
                   : MEF::None);
     flags.set(settings->showBadgesMoltorino ? MEF::BadgeMoltorino : MEF::None);
+    flags.set(MEF::BadgeCyexDeck, settings->showBadgesCyexDeck);
     flags.set(MEF::BadgeCyexTv, settings->showBadgesCyexTv);
     flags.set(MEF::BadgeModdex, settings->showBadgesModdex);
     flags.set(MEF::BadgeSatorino, settings->showBadgesSatorino);

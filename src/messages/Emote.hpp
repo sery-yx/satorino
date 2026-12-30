@@ -6,6 +6,7 @@
 
 #include "common/Aliases.hpp"
 #include "messages/ImageSet.hpp"
+#include "providers/cyextv/CyexTvModifiers.hpp"
 
 #include <QStringList>
 
@@ -88,6 +89,9 @@ struct Emote {
     uint32_t modifierFlags{};
     EmoteModifierPlacement modifierPlacement = EmoteModifierPlacement::None;
     EmoteModifierSource modifierSource = EmoteModifierSource::None;
+
+    /// The effects this emote was typed with, e.g. in `Name+w`
+    cyextv::Modifiers cyexTvModifiers;
 
     const QString &getCopyString() const
     {

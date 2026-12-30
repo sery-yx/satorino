@@ -22,6 +22,7 @@
 #include "messages/Message.hpp"
 #include "player/PlayerChannel.hpp"
 #include "player/PlayerOptions.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/twitch/api/Helix.hpp"
@@ -2880,6 +2881,14 @@ void SplitHeader::reloadChannelEmotes()
 
     auto channel = this->split_->getSelectedChannel();
     satorino::ReloadScope reload(channel);  // satorino: menu or hotkey
+
+    if (auto *cyexTv = getApp()->getCyexTv())
+    {
+        if (const auto id = CyexTv::channelId(channel.get()))
+        {
+            cyexTv->reloadChannel(*id);
+        }
+    }
 
     if (auto *twitchChannel = dynamic_cast<TwitchChannel *>(channel.get()))
     {

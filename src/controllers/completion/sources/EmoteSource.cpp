@@ -10,6 +10,7 @@
 #include "controllers/emotes/EmoteController.hpp"
 #include "messages/Emote.hpp"
 #include "providers/bttv/BttvEmotes.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
 #include "providers/kick/KickAccount.hpp"
@@ -178,6 +179,11 @@ void EmoteSource::initializeFromChannel(const Channel *channel)
             addEmotes(emotes, *seventvG, "Global 7TV");
         }
     }
+
+    const auto cyexTv = CyexTv::usableEmotes(channel);
+    addEmotes(emotes, *cyexTv.personal, "Personal cyex.tv");
+    addEmotes(emotes, *cyexTv.channel, "Channel cyex.tv");
+    addEmotes(emotes, *cyexTv.global, "Global cyex.tv");
 
     addEmojis(emotes, app->getEmotes()->getEmojis()->getEmojis());
 

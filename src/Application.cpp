@@ -43,7 +43,8 @@
 #include "providers/bttv/BttvLiveUpdates.hpp"
 #include "providers/chatsen/ChatsenBadges.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
-#include "providers/cyextv/CyexTvBadges.hpp"
+#include "providers/cyexdeck/CyexDeckBadges.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/dankchat/DankChatBadges.hpp"
 #include "providers/ffz/FfzBadges.hpp"
 #include "providers/ffzap/FfzApBadges.hpp"
@@ -229,7 +230,8 @@ Application::Application(Settings &_settings, const Paths &paths,
     , limerinoBadges(new LimerinoBadges)
     , badgeHQBadges(new BadgeHQBadges)
     , moltorinoSupporterBadges(new MoltorinoSupporterBadges)
-    , cyexTvBadges(new CyexTvBadges)
+    , cyexDeckBadges(new CyexDeckBadges)
+    , cyexTv(new CyexTv)
     , moddexBadges(new ModdexBadges)
     , satorinoBadges(new SatorinoBadges)
     , repeatedMessageDetector(new RepeatedMessageDetector)
@@ -310,8 +312,9 @@ void Application::initialize(Settings &settings, const Paths &paths)
     this->jilChatBadges->initialize();
     this->limerinoBadges->initialize();
     this->badgeHQBadges->initialize();
+    this->cyexDeckBadges->initialize();
+    this->cyexTv->initialize();
     this->moltorinoSupporterBadges->initialize();
-    this->cyexTvBadges->initialize();  // satorino
     this->moddexBadges->initialize();  // satorino
     this->satorinoBadges->initialize();
 
@@ -639,9 +642,16 @@ MoltorinoSupporterBadges *Application::getMoltorinoSupporterBadges()
     return this->moltorinoSupporterBadges.get();
 }
 
-CyexTvBadges *Application::getCyexTvBadges()
+CyexDeckBadges *Application::getCyexDeckBadges()
 {
-    return this->cyexTvBadges.get();
+    assert(this->cyexDeckBadges);
+    return this->cyexDeckBadges.get();
+}
+
+CyexTv *Application::getCyexTv()
+{
+    // Channels leave when they are destroyed, which can be after stop()
+    return this->cyexTv.get();
 }
 
 ModdexBadges *Application::getModdexBadges()
@@ -929,6 +939,8 @@ void Application::stop()
     this->jilChatBadges.reset();
     this->limerinoBadges.reset();
     this->badgeHQBadges.reset();
+    this->cyexDeckBadges.reset();
+    this->cyexTv.reset();
     this->twitch.reset();
     this->highlights.reset();
     this->notifications.reset();

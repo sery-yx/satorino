@@ -12,6 +12,7 @@
 #include "messages/MessageThread.hpp"
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
+#include "providers/cyextv/CyexTv.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzEmotes.hpp"
 #include "providers/kick/KickAccount.hpp"
@@ -27,12 +28,18 @@
 #include "util/BoostJsonWrap.hpp"
 #include "util/FormatTime.hpp"
 #include "util/Helpers.hpp"
+#include "util/PreferredPlatform.hpp"
 #include "util/Variant.hpp"
 
 namespace {
 
 using namespace chatterino;
 using namespace Qt::Literals::StringLiterals;
+
+cyextv::PlatformId cyexTvChannel(const KickChannel &channel)
+{
+    return {cyextv::Platform::Kick, QString::number(channel.userID())};
+}
 
 // satorino: reuse the selected order for third-party providers on Kick.
 EmotePtr lookupEmote(const EmotePriority &priority, const KickChannel &channel,
@@ -59,11 +66,79 @@ EmotePtr lookupEmote(const EmotePriority &priority, const KickChannel &channel,
                 }
                 return app->getSeventvEmotes()->globalEmote(name).value_or(
                     nullptr);
+            case EmoteProvider::CyexTv: {
+                const auto *cyexTv = app->getCyexTv();
+                if (!cyexTv)
+                {
+                    return {};
+                }
+                const auto id = cyexTvChannel(channel);
+                if (auto emote = cyexTv->personalEmote(
+                        id, {cyextv::Platform::Kick, QString::number(senderID)},
+                        name))
+                {
+                    return emote;
+                }
+                if (auto emote = cyexTv->channelEmote(id, name))
+                {
+                    return emote;
+                }
+                return cyexTv->globalEmote(name);
+            }
             case EmoteProvider::Twitch:
                 break;
         }
         return {};
     });
+}
+
+/// Appends an emote with cyex.tv modifiers such as `Name+w`
+bool tryAppendCyexTvEmote(KickMessageBuilder &builder, QStringView word,
+                          const EmotePriority &priority)
+{
+    const auto *cyexTv = getApp()->getCyexTv();
+    if (!cyexTv)
+    {
+        return false;
+    }
+    const auto text = word.toString();
+    const auto parsed =
+        cyexTv->parseModifiedName(cyexTvChannel(*builder.channel()), text);
+    if (!parsed)
+    {
+        return false;
+    }
+    const auto base =
+        lookupEmote(priority, *builder.channel(), builder.senderID,
+                    EmoteNameView{parsed->base});
+    if (!base || base->modifierPlacement != EmoteModifierPlacement::None)
+    {
+        return false;
+    }
+    builder.appendCyexTvEmote(base, text, parsed->modifiers);
+    return true;
+}
+
+/// Appends a Kick emote. If the text right after it is cyex.tv modifiers, they
+/// are applied and this returns true.
+bool appendKickEmote(KickMessageBuilder &builder, const EmotePtr &emote,
+                     QStringView rest)
+{
+    const auto *cyexTv = getApp()->getCyexTv();
+    if (cyexTv && rest.startsWith(u'+'))
+    {
+        const QString word = emote->name.string % rest;
+        const auto parsed =
+            cyexTv->parseModifiedName(cyexTvChannel(*builder.channel()), word);
+        if (parsed && parsed->base == emote->name.string)
+        {
+            builder.appendCyexTvEmote(emote, word, parsed->modifiers);
+            return true;
+        }
+    }
+    builder.emplace<EmoteElement>(emote, MessageElementFlag::Emote,
+                                  builder.textColor());
+    return false;
 }
 
 void appendWord(KickMessageBuilder &builder, QStringView word,
@@ -74,6 +149,10 @@ void appendWord(KickMessageBuilder &builder, QStringView word,
     if (emote)
     {
         builder.appendEmote(emote);
+        return;
+    }
+    if (tryAppendCyexTvEmote(builder, word, priority))
+    {
         return;
     }
 
@@ -147,12 +226,16 @@ bool tryAppendKickEmoteText(KickMessageBuilder &builder, QString &messageText,
     }
 
     auto emoteName = text.sliced(secondColon + 1, endBrace - secondColon - 1);
-    builder.emplace<EmoteElement>(KickEmotes::emoteForID(emoteID, emoteName),
-                                  MessageElementFlag::Emote,
-                                  builder.textColor());
+    const auto emote = KickEmotes::emoteForID(emoteID, emoteName);
     messageText.append(emoteName);
 
     text = text.sliced(endBrace + 1);
+    if (appendKickEmote(builder, emote, text))
+    {
+        messageText.append(text);
+        text = {};
+        return true;
+    }
     if (!text.empty())
     {
         messageText.append(' ');
@@ -550,6 +633,9 @@ std::pair<MessagePtrMut, HighlightAlert> KickMessageBuilder::makeChatMessage(
     appendKickBadges(builder, identity["badges"].toArray());
     appendChatterinoBadge(builder);
     appendSeventvBadge(builder);
+    builder.appendCyexTvBadge(cyextv::Platform::Kick,
+                              QString::number(kickChannel->userID()),
+                              builder->userID);
 
     builder.appendUsername(identity);
     kickChannel->setUserColor(builder->displayName, builder->usernameColor);

@@ -29,8 +29,10 @@
 #include "providers/bttv/BttvEmotes.hpp"
 #include "providers/chatsen/ChatsenBadges.hpp"
 #include "providers/chatterino/ChatterinoBadges.hpp"
-#include "providers/cyextv/CyexTvBadges.hpp"
 #include "providers/colors/ColorProvider.hpp"
+#include "providers/cyexdeck/CyexDeckBadges.hpp"
+#include "providers/cyextv/CyexTv.hpp"
+#include "providers/cyextv/CyexTvBadgeElement.hpp"
 #include "providers/dankchat/DankChatBadges.hpp"
 #include "providers/emoji/Emojis.hpp"
 #include "providers/ffz/FfzBadges.hpp"
@@ -714,6 +716,28 @@ EmotePtr parseEmote(const EmotePriority &priority, TwitchChannel *channel,
         {
             case EmoteProvider::Twitch:
                 return twitchEmote;
+            case EmoteProvider::CyexTv: {
+                const auto *cyexTv = app->getCyexTv();
+                if (!cyexTv)
+                {
+                    return {};
+                }
+                if (channel)
+                {
+                    const cyextv::PlatformId id{cyextv::Platform::Twitch,
+                                                channel->roomId()};
+                    if (auto emote = cyexTv->personalEmote(
+                            id, {cyextv::Platform::Twitch, userID}, name))
+                    {
+                        return emote;
+                    }
+                    if (auto emote = cyexTv->channelEmote(id, name))
+                    {
+                        return emote;
+                    }
+                }
+                return cyexTv->globalEmote(name);
+            }
             case EmoteProvider::Ffz:
                 if (channel)
                 {
@@ -2332,7 +2356,10 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         builder.appendLimerinoBadges(userID);
         builder.appendHomiesBadges(userID);
         builder.appendFolhinhaBadges(userID);
-        builder.appendCyexTvBadge(userID);  // satorino
+        builder.appendCyexDeckBadges(userID);
+        builder.appendCyexTvBadge(
+            cyextv::Platform::Twitch,
+            twitchChannel ? twitchChannel->roomId() : QString{}, userID);
         builder.appendModdexBadge(userID);  // satorino
         builder.appendSatorinoBadge(userID);
 
@@ -2579,6 +2606,10 @@ void MessageBuilder::addTextOrEmote(TextState &state, QString string,
     if (this->tryAppendEmote(state, EmoteNameView{string}))
     {
         // Successfully appended an emote
+        return;
+    }
+    if (this->tryAppendCyexTvEmote(state, string))
+    {
         return;
     }
     this->addWordFromUserMessage(string, state.twitchChannel, style);
@@ -3419,6 +3450,79 @@ Outcome MessageBuilder::tryAppendEmote(const TextState &state,
     return Success;
 }
 
+bool MessageBuilder::tryAppendCyexTvEmote(const TextState &state,
+                                          const QString &word)
+{
+    auto *twitchChannel = state.twitchChannel;
+    const auto *cyexTv = getApp()->getCyexTv();
+    if (!cyexTv)
+    {
+        return false;
+    }
+    const auto parsed = cyexTv->parseModifiedName(
+        {cyextv::Platform::Twitch,
+         twitchChannel ? twitchChannel->roomId() : QString{}},
+        word);
+    if (!parsed)
+    {
+        return false;
+    }
+
+    auto base = parseEmote(state.emotePriority, twitchChannel, state.userID,
+                           EmoteNameView{parsed->base});
+    if (!base)
+    {
+        // Twitch only marks words that are exactly an emote, so `Kappa+w` can
+        // only be found if the current user has the emote.
+        const EmoteName name{parsed->base};
+        base = (twitchChannel
+                    ? twitchChannel->twitchEmote(name)
+                    : getApp()->getAccounts()->twitch.getCurrent()->twitchEmote(
+                          name))
+                   .value_or(nullptr);
+    }
+    if (!base || base->modifierPlacement != EmoteModifierPlacement::None)
+    {
+        return false;
+    }
+    this->appendCyexTvEmote(base, word, parsed->modifiers);
+    return true;
+}
+
+void MessageBuilder::appendCyexTvEmote(const EmotePtr &base,
+                                       const QString &word,
+                                       cyextv::Modifiers modifiers)
+{
+    if (this->modifiedCyexTvEmotes_ >= cyextv::MAX_MODIFIED_EMOTES)
+    {
+        modifiers = {};
+    }
+    this->modifiedCyexTvEmotes_++;
+
+    const bool canOverlay =
+        getSettings()->enableZeroWidthEmotes && !this->isEmpty() &&
+        (dynamic_cast<EmoteElement *>(&this->back()) != nullptr ||
+         dynamic_cast<LayeredEmoteElement *>(&this->back()) != nullptr);
+    if (modifiers.has(cyextv::Modifier::Over) && !canOverlay)
+    {
+        // There's nothing it could be on top of
+        modifiers = {};
+    }
+
+    const auto emote = cyextv::makeModifiedEmote(base, word, modifiers);
+    if (modifiers.isEmpty() || (emote->zeroWidth && canOverlay))
+    {
+        this->appendEmote(emote);
+        return;
+    }
+    // Only layered emotes can be drawn with modifiers
+    this->emplace<LayeredEmoteElement>(
+        std::vector<LayeredEmoteElement::Emote>{
+            {emote, MessageElementFlag::Emote},
+        },
+        MessageElementFlag::Emote, this->textColor_);
+}
+
 bool MessageBuilder::appendModifier(const EmotePtr &modifier)
 {
     constexpr size_t MAX_MODIFIERS = 16;
@@ -4101,23 +4205,40 @@ void MessageBuilder::appendMoltorinoBadges(const QString &userID)
     }
 }
 
-void MessageBuilder::appendCyexTvBadge(const QString &userID)
+void MessageBuilder::appendCyexDeckBadges(const QString &userID)
 {
-    if (!getSettings()->showBadgesCyexTv || userID.isEmpty())
+    const auto *cyexDeck = getApp()->getCyexDeckBadges();
+    if (!cyexDeck)
     {
         return;
     }
-    auto *provider = getApp()->getCyexTvBadges();
-    if (auto element = provider ? provider->badgeFor(userID) : nullptr)
+    for (const auto &badge : cyexDeck->getBadges(userID))
     {
-        // Published messages are immutable. Only already-known badges are
-        // available to external badge filters at message construction time.
-        if (const auto *badge = dynamic_cast<const BadgeElement *>(element.get()))
-        {
-            this->message().externalBadges.emplace_back(
-                badge->getEmote()->name.string);
-        }
-        this->append(std::move(element));
+        this->emplace<BadgeElement>(badge, MessageElementFlag::BadgeCyexDeck);
+        this->message().externalBadges.emplace_back(badge->name.string);
+    }
+}
+
+void MessageBuilder::appendCyexTvBadge(cyextv::Platform platform,
+                                       const QString &channelID,
+                                       const QString &userID)
+{
+    auto *cyexTv = getApp()->getCyexTv();
+    if (!cyexTv || userID.isEmpty() || this->message().loginName.isEmpty())
+    {
+        return;
+    }
+
+    const cyextv::PlatformId user{platform, userID};
+    cyexTv->userSeen({platform, channelID}, user, this->message().loginName);
+    if (!getSettings()->showBadgesCyexTv)
+    {
+        return;
+    }
+    this->emplace<CyexTvBadgeElement>(user);
+    if (const auto badge = cyexTv->badge(user))
+    {
+        this->message().externalBadges.emplace_back(badge->name.string);
     }
 }
 
@@ -4434,7 +4555,9 @@ MessagePtr MessageBuilder::makeSelfBadgePreviewMessage(
     builder.appendLimerinoBadges(userId);
     builder.appendHomiesBadges(userId);
     builder.appendFolhinhaBadges(userId);
-    builder.appendCyexTvBadge(userId);  // satorino
+    builder.appendCyexDeckBadges(userId);
+    builder.appendCyexTvBadge(cyextv::Platform::Twitch,
+                              channel ? channel->roomId() : QString{}, userId);
     builder.appendModdexBadge(userId);  // satorino
     builder.appendSatorinoBadge(userId);
 

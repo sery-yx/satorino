@@ -129,6 +129,8 @@ private:
                                    bool enableLazyLoadOnSuccess);
     void updateNotes();
     void refreshSevenTVUserButtonVisibility();
+    /// The 7TV or cyex.tv paint of the user
+    std::shared_ptr<Paint> findPaint() const;
     void refreshSeventvPaint();
     void updateSeventvPaintPixmap();
     void resetNameHistory();
@@ -166,7 +168,15 @@ private:
 
     void loadSevenTVAvatar(const QString &userID, bool isKick,
                            bool allowAvatarDownload = true);
-    void setSevenTVAvatar(const QString &filename, const QByteArray &format);
+    void loadCyexTvAvatar();
+    /// Shows the 7TV or cyex.tv avatar, whichever is preferred
+    void refreshExternalAvatar();
+    /// @returns false if the file can't be shown
+    bool setExternalAvatar(const QString &filename, const QByteArray &format);
+    void clearExternalAvatar();
+    QString externalAvatarPlatform() const;
+    /// Whether avatars are hidden by the streamer mode
+    bool hidesAvatars() const;
 
     void saveCacheAvatar(const QByteArray &avatar,
                          const QString &filename) const;
@@ -222,6 +232,13 @@ private:
     QString avatarUrl_;
     QString helixAvatarUrl_;
     QString seventvAvatarUrl_;
+    QString cyexTvAvatarUrl_;
+    /// The one of these two that is shown or being loaded
+    QString externalAvatarUrl_;
+    int externalAvatarGeneration_ = 0;
+    int cyexTvAvatarGeneration_ = 0;
+    bool seventvAvatarPending_ = false;
+    bool cyexTvAvatarPending_ = false;
     QString seventvUserID_;
     int seventvUserRequestGeneration_ = 0;
     bool seventvUserLookupInFlight_ = false;
@@ -334,6 +351,8 @@ private:
         LabelButton *badgesLabel = nullptr;
         LabelButton *vanityLabel = nullptr;
         LabelButton *sevenTVUserLabel = nullptr;
+        Label *seventvPaintPrefix = nullptr;
+        Button *seventvPaintNameButton = nullptr;
         QLabel *seventvPaintPixmapLabel = nullptr;
         QWidget *seventvPaintRow = nullptr;
         LabelButton *seventvPaintHideButton = nullptr;
@@ -343,7 +362,8 @@ private:
         TimeoutWidget *timeoutWidget = nullptr;
     } ui_;
 
-    QMovie *seventvAvatar_ = nullptr;
+    /// The avatar from 7TV or cyex.tv
+    QMovie *externalAvatar_ = nullptr;
     std::shared_ptr<Paint> seventvPaint_;
     bool isTwitchAvatarShown_ = true;
     QPixmap avatarPixmap_;

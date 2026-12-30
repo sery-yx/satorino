@@ -358,6 +358,8 @@ template SettingWidget *SettingWidget::dropdown<LastMessageLineStyle>(
     const QString &label, EnumSetting<LastMessageLineStyle> &setting);
 template SettingWidget *SettingWidget::dropdown<ThumbnailPreviewMode>(
     const QString &label, EnumSetting<ThumbnailPreviewMode> &setting);
+template SettingWidget *SettingWidget::dropdown<PreferredPlatform>(
+    const QString &label, EnumStringSetting<PreferredPlatform> &setting);
 template SettingWidget *SettingWidget::dropdown<StreamerModeSetting>(
     const QString &label, EnumSetting<StreamerModeSetting> &setting);
 

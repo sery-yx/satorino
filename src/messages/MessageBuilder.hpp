@@ -20,6 +20,7 @@
 #include <QUrl>
 #include <QVariant>
 
+#include <cstdint>
 #include <ctime>
 #include <memory>
 #include <optional>
@@ -27,6 +28,10 @@
 #include <vector>
 
 namespace chatterino {
+
+namespace cyextv {
+enum class Platform : uint8_t;
+}  // namespace cyextv
 
 struct Message;
 using MessagePtr = std::shared_ptr<const Message>;
@@ -176,6 +181,20 @@ public:
 
     void appendEmote(const EmotePtr &emote);
 
+    /// Appends `base` with the cyex.tv modifiers it was typed with
+    ///
+    /// @param word The whole word, e.g. `Name+w`
+    void appendCyexTvEmote(const EmotePtr &base, const QString &word,
+                           cyextv::Modifiers modifiers);
+
+    void appendCyexDeckBadges(const QString &userID);
+
+    /// Appends the cyex.tv badge of the author, and looks up the author's
+    /// cosmetics and emotes if they aren't known yet. The user ID and the login
+    /// name have to be set.
+    void appendCyexTvBadge(cyextv::Platform platform, const QString &channelID,
+                           const QString &userID);
+
     MessageColor textColor() const;
 
     static void triggerHighlights(const Channel *channel,
@@ -314,6 +333,7 @@ private:
 
     Outcome tryAppendCheermote(TextState &state, const QString &string);
     Outcome tryAppendEmote(const TextState &state, EmoteNameView name);
+    bool tryAppendCyexTvEmote(const TextState &state, const QString &word);
     bool appendModifier(const EmotePtr &modifier);
     void flushPendingModifiers();
     MessageElement *appendParsedEmote(const EmotePtr &emote,
@@ -401,7 +421,6 @@ private:
     void appendBadgeHQBadges(const QString &userID);
     void appendLimerinoBadges(const QString &userID);
     void appendMoltorinoBadges(const QString &userID);
-    void appendCyexTvBadge(const QString &userID);  // satorino
     void appendModdexBadge(const QString &userID);  // satorino
     void appendSatorinoBadge(const QString &userID);
 
@@ -412,6 +431,7 @@ private:
     std::shared_ptr<Message> message_;
     MessageColor textColor_ = MessageColor::Text;
     std::vector<EmotePtr> pendingPrefixModifiers_;
+    int modifiedCyexTvEmotes_ = 0;
 
     QColor usernameColor_ = {153, 153, 153};
 };

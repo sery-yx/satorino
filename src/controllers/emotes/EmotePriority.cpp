@@ -22,6 +22,8 @@ QStringView emoteProviderName(EmoteProvider provider)
             return u"BTTV";
         case EmoteProvider::SevenTV:
             return u"7TV";
+        case EmoteProvider::CyexTv:
+            return u"cyex.tv";
     }
     return {};
 }
